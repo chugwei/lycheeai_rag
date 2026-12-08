@@ -24,6 +24,7 @@ class ConversationState:
     history: list = field(default_factory=list)
     current_intent: Optional[str] = None
     current_phenology: Optional[dict] = None
+    last_entities: list = field(default_factory=list)
     last_retrieved_docs: list = field(default_factory=list)
     created_at: float = field(default_factory=time.time)
     last_active: float = field(default_factory=time.time)

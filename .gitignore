@@ -54,6 +54,10 @@ logs/
 *.log
 nul
 test_fig/
+reports/*.tmp
+indexes/onnx_reranker/
+indexes/models/
+data/learned_candidates.json
 
 # Tool state
 .zcode/

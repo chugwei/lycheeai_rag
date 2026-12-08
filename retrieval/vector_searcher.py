@@ -6,16 +6,12 @@
 - 扩展查询批量编码
 """
 import os
-# 强制 HuggingFace 离线模式，避免联网超时阻塞加载
-os.environ.setdefault("HF_HUB_OFFLINE", "1")
-os.environ.setdefault("TRANSFORMERS_OFFLINE", "1")
-
 from functools import lru_cache
 from typing import List, Optional
 from loguru import logger
 
 from config.settings import get_config
-from utils.device import get_device
+from utils.device import get_device, load_sentence_transformer_with_fallback
 
 
 class VectorSearcher:
@@ -34,23 +30,18 @@ class VectorSearcher:
     def _get_encoder(self):
         """懒加载 Embedding 模型（当前使用 BAAI/bge-base-zh-v1.5）"""
         if self.encoder is None:
-            from sentence_transformers import SentenceTransformer
             model_name = get_config("embedding.model_name")
             cache_dir = get_config("embedding.cache_dir")
             _device = get_device()
             logger.info(f"加载查询编码器: {model_name} (device={_device})")
             try:
-                self.encoder = SentenceTransformer(
-                    model_name, cache_folder=cache_dir,
-                    device=_device,
-                    local_files_only=True,  # 仅用本地缓存，避免联网超时
+                self.encoder = load_sentence_transformer_with_fallback(
+                    model_name, cache_dir=cache_dir, device=_device
                 )
             except Exception:
                 fallback = get_config("embedding.fallback_model")
-                self.encoder = SentenceTransformer(
-                    fallback, cache_folder=cache_dir,
-                    device=_device,
-                    local_files_only=True,
+                self.encoder = load_sentence_transformer_with_fallback(
+                    fallback, cache_dir=cache_dir, device=_device
                 )
                 model_name = fallback
             self._active_model_name = model_name
@@ -139,29 +130,35 @@ class VectorSearcher:
 
     def _search_chroma(self, embedding, top_k: int,
                        filters: dict) -> List[dict]:
-        """ChromaDB 检索"""
+        """ChromaDB 检索（对 phenology_stages 做安全的后置过滤，兼容 Chroma 0.5+）"""
         collection = self._get_collection()
 
         where = None
+        target_phenology = None
         if filters:
             where_conditions = []
-            if "phenology_stage" in filters:
-                where_conditions.append({
-                    "phenology_stages": {"$contains": filters["phenology_stage"]}
-                })
             if "knowledge_type" in filters:
                 where_conditions.append({
                     "knowledge_type": {"$eq": filters["knowledge_type"]}
                 })
+            if "phenology_stage" in filters:
+                target_phenology = filters["phenology_stage"]
             if len(where_conditions) == 1:
                 where = where_conditions[0]
             elif len(where_conditions) > 1:
                 where = {"$and": where_conditions}
 
+        # 如果需要按逗号分隔的 phenology_stages 过滤，扩大召回后在 Python 侧精确匹配
+        fetch_k = max(top_k * 4, 60) if target_phenology else top_k
+
         try:
+            total_count = collection.count()
+            if total_count == 0:
+                return []
+            fetch_k = min(fetch_k, total_count)
             results = collection.query(
                 query_embeddings=[embedding.tolist()],
-                n_results=top_k,
+                n_results=fetch_k,
                 where=where
             )
         except Exception as e:
@@ -177,10 +174,19 @@ class VectorSearcher:
 
             for i, doc_id in enumerate(ids):
                 score = 1 - distances[i] if distances[i] < 1 else 0
-                metadata = metadatas[i]
+                metadata = dict(metadatas[i] or {})
                 phenology = metadata.get("phenology_stages", "")
-                if isinstance(phenology, str) and phenology:
-                    metadata["phenology_stages"] = [s.strip() for s in phenology.split(",") if s.strip()]
+                if isinstance(phenology, str):
+                    phenology_list = [s.strip() for s in phenology.split(",") if s.strip()]
+                elif isinstance(phenology, list):
+                    phenology_list = phenology
+                else:
+                    phenology_list = []
+                metadata["phenology_stages"] = phenology_list
+
+                if target_phenology and target_phenology not in phenology_list:
+                    continue
+
                 entities = metadata.get("entities", "")
                 if isinstance(entities, str) and entities:
                     metadata["entities"] = [e.strip() for e in entities.split(",") if e.strip()]
@@ -193,6 +199,8 @@ class VectorSearcher:
                     "score": score,
                     "metadata": metadata
                 })
+                if len(formatted) >= top_k:
+                    break
 
         return formatted
 

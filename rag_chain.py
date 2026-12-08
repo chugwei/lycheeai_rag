@@ -1,55 +1,49 @@
 """
-LangChain RAG 管线 - 基于 LCEL 的完整 RAG 链
-
-14 步管线，与原系统逻辑完全一致：
-1.  查询解析（意图 + 物候期 + 语言）
-2.  图像分析（如有图片）
-3.  查询扩展（LLM 改写，可选）
-4.  动态权重调整
-5.  构建过滤条件
-6.  并行检索（向量 + BM25）
-7.  RRF 融合
-8.  Rerank 精排
-9.  Prompt 组装
-10. LLM 生成
-11. 后处理（引用提取 + 思考链清理）
-12. 更新对话状态
-13. 置信度计算
+LycheeAI RAG 核心管线 - 三路检索 + 多轮指代改写 + 多模态工具闭环 + CRAG + 忠实度与用药安全护栏
 """
-import os
 import asyncio
 import queue
-import threading
-# 强制 HuggingFace 离线模式，模型已缓存到本地，避免联网超时
-os.environ.setdefault("HF_HUB_OFFLINE", "1")
-os.environ.setdefault("TRANSFORMERS_OFFLINE", "1")
-
 import sys
-import time
 import threading
-from pathlib import Path
+import time
 from dataclasses import dataclass, field
-from typing import List, Optional, AsyncGenerator
+from pathlib import Path
+from typing import AsyncGenerator, Dict, List, Optional, Tuple
 
-PROJECT_ROOT = Path(__file__).parent.parent
+PROJECT_ROOT = Path(__file__).parent
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
+from langchain_core.documents import Document as LCDocument
 from loguru import logger
 
-from config.settings import get_config
-from retrieval.fusion import DynamicWeightAdjuster
-
-from llm_factory import create_llm, create_llm_for_expansion
-from retrievers import (
-    MilvusMySQLRetriever, BM25Retriever,
-    parallel_retrieve, rrf_fusion,
-)
-from reranker import FlagEmbeddingReranker
-from query_parser import parse_query, ParsedQuery
-from prompts import build_chat_messages
-from post_processor import extract_citations
+from agents.agri_tool_router import AgriToolRouter, ToolExecutionResult
+from agents.lychee_agent import AgentRunResult, LycheeAgentLoop
+from agents.mode_router import ExecutionModeRouter
+from agents.tool_registry import AgentSessionContext, LycheeToolRegistry
 from confidence import compute_confidence
+from config.settings import get_config
+from conversation.state_manager import ConversationState, StateManager
+from llm_factory import create_llm, create_llm_for_expansion, create_openai_client, get_llm_extra_body
+from post_processor import extract_citations
+from prompts import build_chat_messages
+from query_parser import parse_query
+from reranker import FlagEmbeddingReranker
+from retrieval.domain_expander import DomainExpander
+from retrieval.domain_learner import DomainLearner
+from retrieval.fusion import DynamicWeightAdjuster
+from retrieval.kg_retriever import KGRetriever
+from retrieval.query_rewriter import QueryRewriter
+from retrieval.semantic_cache import SemanticCache
+from retrievers import (
+    BM25Retriever,
+    MilvusMySQLRetriever,
+    parallel_retrieve,
+    rrf_fusion,
+)
+from verification.crag import CRAGController, CRAGDecision
+from verification.faithfulness import ClaimFaithfulnessVerifier
+from verification.safety_guardrail import PesticideSafetyGuardrail
 
 
 class _LLMWrapper:
@@ -74,7 +68,7 @@ class _LLMWrapper:
 
 @dataclass
 class RAGResult:
-    """RAG 管线完整输出（与原系统格式一致）"""
+    """RAG 管线完整输出"""
     answer: str
     sources: List[dict] = field(default_factory=list)
     intent: str = ""
@@ -84,387 +78,910 @@ class RAGResult:
     phenology: Optional[dict] = None
     image_analysis: Optional[dict] = None
     latency: float = 0.0
-    stage_timings: dict = field(default_factory=dict)  # 各阶段耗时（秒）
+    stage_timings: dict = field(default_factory=dict)
+    rewritten_query: Optional[str] = None
+    crag_action: str = "correct"
+    verification: Optional[dict] = None
+    tool_calls: List[dict] = field(default_factory=list)
+    cache_hit: bool = False
+    execution_mode: str = "fast_rag"
+    agent_trace: List[dict] = field(default_factory=list)
+    safety_revisions: int = 0
+    token_usage: Optional[dict] = None
 
 
 class LangChainRAGPipeline:
     """
-    基于 LangChain 的 RAG 管线
-
-    使用 LCEL (LangChain Expression Language) 组装管线，
-    保持与原系统完全一致的 14 步逻辑。
+    升级版 LycheeAI RAG 管线：
+    - 检索前：多轮指代改写 + 多模态农情工具路由 + 语义缓存命中
+    - 检索中：Vector + BM25 + KG 三路并行检索 + 物候期软过滤回退 + RRF 融合 + 多后端加速 Reranker
+    - 检索后：CRAG 质量门控与重检/拒答 + LLM 生成 + Claim 级忠实度核验 + 农资用药安全硬护栏
     """
 
-    def __init__(self):
-        # LLM
-        self.llm = create_llm()
+    def __init__(self, init_models: bool = True):
+        self.llm = create_llm() if init_models else None
 
-        # Retriever
-        vector_top_k = get_config("retrieval.vector_top_k", 20)
-        bm25_top_k = get_config("retrieval.bm25_top_k", 20)
+        vector_top_k = int(get_config("retrieval.vector_top_k", 20))
+        bm25_top_k = int(get_config("retrieval.bm25_top_k", 20))
+        kg_top_k = int(get_config("retrieval.kg_top_k", 12))
+
         self.vector_retriever = MilvusMySQLRetriever(top_k=vector_top_k)
         self.bm25_retriever = BM25Retriever(top_k=bm25_top_k)
+        self.kg_retriever = KGRetriever(top_k=kg_top_k)
+        self.reranker = FlagEmbeddingReranker() if init_models else None
 
-        # Reranker
-        self.reranker = FlagEmbeddingReranker()
-
-        # 对话状态管理
-        from conversation.state_manager import StateManager
         self.state_manager = StateManager()
-
-        # 图像分析
-        from external_apis.api_client import LycheeAPIClient
-        self.api_client = LycheeAPIClient()
-
-        # 领域词典扩展器
-        from retrieval.domain_expander import DomainExpander
+        self.tool_router = AgriToolRouter()
         self.domain_expander = DomainExpander()
-
-        # 领域词典自动沉淀引擎
-        from retrieval.domain_learner import DomainLearner
         self.domain_learner = DomainLearner(self.domain_expander, self.llm)
 
-        logger.info("LangChain RAG 管线初始化完成")
+        from retrieval.query_parser import QueryParser
+        self._raw_parser = QueryParser()
+        self.query_rewriter = QueryRewriter(parser=self._raw_parser, llm_client=self.llm)
 
-    def run(
+        # 验证与安全护栏（忠实度核验器复用同一个 Reranker 实例）
+        score_fn = self.reranker.score_pairs if self.reranker is not None else None
+        self.faithfulness_verifier = ClaimFaithfulnessVerifier(
+            score_pairs_fn=score_fn,
+            supported_threshold=float(get_config("verification.supported_threshold", 0.45)),
+            weak_threshold=float(get_config("verification.weak_threshold", 0.25)),
+        )
+        self.crag_controller = CRAGController()
+        self.safety_guardrail = PesticideSafetyGuardrail()
+        self.mode_router = ExecutionModeRouter(
+            tool_router=self.tool_router,
+            crag_controller=self.crag_controller,
+        )
+        self._tool_registry: Optional[LycheeToolRegistry] = None
+        self._agent_loop: Optional[LycheeAgentLoop] = None
+
+        # 语义缓存
+        self.semantic_cache = SemanticCache(
+            similarity_threshold=float(get_config("cache.similarity_threshold", 0.96)),
+            max_entries=int(get_config("cache.max_entries", 256)),
+            ttl_seconds=float(get_config("cache.ttl_seconds", 1800)),
+            embed_fn=self._encode_query_for_cache,
+        )
+
+        logger.info("LycheeAI 升级版 RAG 管线初始化完成")
+
+    def _encode_query_for_cache(self, text: str):
+        from retrievers import _get_vector_searcher
+        vs = _get_vector_searcher()
+        encoder = vs._get_encoder()
+        return vs._get_cached_embedding(text, encoder)
+
+    def get_tool_registry(self) -> LycheeToolRegistry:
+        """惰性创建 5 工具注册表，共享同一套检索/图谱/护栏组件"""
+        if self._tool_registry is None:
+            self._tool_registry = LycheeToolRegistry(
+                search_fn=self._retrieve_fuse_and_rerank,
+                kg_retriever=self.kg_retriever,
+                tool_router=self.tool_router,
+                safety_guardrail=self.safety_guardrail,
+                crag_controller=self.crag_controller,
+                domain_expander=self.domain_expander,
+            )
+        return self._tool_registry
+
+    def get_agent_loop(self) -> LycheeAgentLoop:
+        """惰性创建闭环诊断与安全自修正 Agent Loop"""
+        if self._agent_loop is None:
+            self._agent_loop = LycheeAgentLoop(
+                tool_registry=self.get_tool_registry(),
+                openai_client=create_openai_client(),
+                model=get_config("llm.external.model", "qwen3.8-flash"),
+                extra_body=get_llm_extra_body(),
+            )
+        return self._agent_loop
+
+    def _preprocess_query_and_mode(
         self,
         query: str,
-        image_bytes: bytes = None,
-        image_api_type: str = "guoshi",
-        conversation_id: str = None,
-        phenology_date: str = None,
-        use_query_expansion: bool = False,
-    ) -> RAGResult:
-        """
-        RAG 管线主入口
-
-        Args:
-            query: 用户查询
-            image_bytes: 图片字节（可选）
-            image_api_type: 图像识别 API 类型
-            conversation_id: 对话 ID
-            phenology_date: 物候期日期（YYYY-MM-DD）
-            use_query_expansion: 是否启用查询扩展
-
-        Returns:
-            RAGResult 对象
-        """
-        start_time = time.time()
-        _stage_t = time.perf_counter()
-        stage_timings: dict = {}
-
-        def _mark(name):
-            """记录自上个标记以来的阶段耗时（秒）"""
-            nonlocal _stage_t
-            now = time.perf_counter()
-            stage_timings[name] = round(now - _stage_t, 4)
-            _stage_t = now
-
-        # Step 1: 获取/创建对话状态
-        state = self.state_manager.get_or_create(conversation_id)
-
-        # Step 2: 查询解析
+        image_bytes: Optional[bytes],
+        conversation_id: Optional[str],
+        phenology_date: Optional[str],
+        requested_mode: str = "auto",
+    ) -> dict:
+        """统一执行会话状态加载、意图/物候解析、多轮指代消解及执行模式决策"""
+        t0 = time.perf_counter()
+        state: ConversationState = self.state_manager.get_or_create(conversation_id)
         parsed = parse_query(
             query=query,
             has_image=(image_bytes is not None),
             phenology_date=phenology_date,
         )
-        intent = parsed.intent
-        phenology_info = parsed.phenology
-        query_lang = parsed.language
-        state.current_intent = intent
-        state.current_phenology = phenology_info
+        rewritten_query, was_rewritten = self.query_rewriter.rewrite(
+            query=query,
+            history=state.history,
+            last_entities=state.last_entities,
+            current_entities=parsed.entities,
+            use_llm=False,
+        )
+        retrieval_query = rewritten_query if was_rewritten else query
+        if was_rewritten:
+            parsed = parse_query(
+                query=retrieval_query,
+                has_image=(image_bytes is not None),
+                phenology_date=phenology_date,
+            )
 
-        logger.info(f"查询意图: {intent}, 物候期: {phenology_info}")
-        _mark("query_parse")
+        state.current_intent = parsed.intent
+        state.current_phenology = parsed.phenology
 
-        # Step 3: 图像分析（如有图片）
-        image_analysis = None
-        if image_bytes:
-            image_analysis = self._analyze_image(image_bytes, image_api_type)
-            _mark("image_analysis")
+        decision = self.mode_router.decide(
+            query=retrieval_query,
+            parsed=parsed,
+            has_image=(image_bytes is not None),
+            requested_mode=requested_mode,
+        )
+        agent_enabled = bool(get_config("agent.enabled", True))
+        if decision.mode == "agent_loop" and (not agent_enabled or not self._llm_is_configured()):
+            effective_mode = "fast_rag"
+            mode_reason = (
+                "Agent 未启用或外部 LLM 未配置，降级为 fast_rag"
+                if not agent_enabled or not self._llm_is_configured()
+                else decision.reason
+            )
+        else:
+            effective_mode = decision.mode
+            mode_reason = decision.reason
 
-        # Step 4: 查询扩展（领域词典 + LLM改写）
-        expansion_queries = None
-        # 领域词典扩展始终执行（无LLM开销）
-        dict_variants = self.domain_expander.expand_query(query)
-        has_domain_terms = self.domain_expander.has_domain_terms(query)
-        if len(dict_variants) > 1:
-            expansion_queries = dict_variants
-            logger.debug(f"词典扩展: {len(dict_variants)} 个变体")
-        # LLM改写（可选）
-        if use_query_expansion:
-            llm_rewrites = self._expand_query(query)
-            if llm_rewrites:
-                if expansion_queries:
-                    expansion_queries.extend(llm_rewrites)
-                else:
-                    expansion_queries = [query] + llm_rewrites
+        return {
+            "state": state,
+            "parsed": parsed,
+            "query": query,
+            "retrieval_query": retrieval_query,
+            "rewritten_query": rewritten_query if was_rewritten else None,
+            "effective_mode": effective_mode,
+            "mode_reason": mode_reason,
+            "mode_signals": decision.signals,
+            "parse_latency": round(time.perf_counter() - t0, 4),
+        }
 
-        # Step 5: 动态权重调整（含领域术语感知）
-        weights = DynamicWeightAdjuster.adjust(
-            intent, phenology_info, language=query_lang,
-            has_domain_terms=has_domain_terms
+    def _run_agent_mode(
+        self,
+        prep: dict,
+        image_bytes: Optional[bytes],
+        image_api_type: str,
+        start_time: float,
+        on_event=None,
+    ) -> RAGResult:
+        """执行 Agent Loop 模式并统一收口忠实度核验、词典沉淀、会话记忆与置信度"""
+        state: ConversationState = prep["state"]
+        parsed = prep["parsed"]
+        stage_timings = {"query_parse": prep["parse_latency"]}
+
+        ctx = AgentSessionContext(
+            query=prep["query"],
+            retrieval_query=prep["retrieval_query"],
+            image_bytes=image_bytes,
+            image_api_type=image_api_type or "auto",
+            phenology=parsed.phenology,
+            parsed_entities=list(parsed.entities or []),
+            days_to_harvest=getattr(parsed, "days_to_harvest", None),
+            intent=parsed.intent,
+            query_lang=parsed.language,
         )
 
-        # Step 6: 构建过滤条件
-        filters = {}
-        phenology_filter_intents = {"agronomy"}
-        if phenology_info and intent in phenology_filter_intents:
-            filters["phenology_stage"] = phenology_info["name"]
-            logger.debug(f"启用物候期过滤: intent={intent}, stage={phenology_info['name']}")
+        t_agent = time.perf_counter()
+        agent_res: AgentRunResult = self.get_agent_loop().run(
+            ctx=ctx,
+            history=state.history,
+            on_event=on_event,
+        )
+        stage_timings["agent_loop"] = round(time.perf_counter() - t_agent, 4)
 
-        _mark("query_prep")  # 词典扩展 + 动态权重 + 过滤条件
+        t_post = time.perf_counter()
+        faith_report = None
+        if (
+            get_config("verification.faithfulness_enabled", True)
+            and agent_res.crag_action != "abstain"
+            and agent_res.evidence_docs
+        ):
+            faith_report = self.faithfulness_verifier.verify(agent_res.answer, agent_res.evidence_docs)
+        stage_timings["post_process"] = round(time.perf_counter() - t_post, 4)
 
-        # Step 7: 并行检索
-        retrieval_start = time.time()
+        state.last_retrieved_docs = list(agent_res.evidence_docs)
+        if parsed.entities:
+            state.last_entities = parsed.entities
+        self.state_manager.update(state, prep["query"], agent_res.answer)
+
+        if agent_res.crag_action != "abstain" and agent_res.evidence_docs:
+            learn_llm = self.llm if self._llm_is_configured() else None
+            self.domain_learner.llm = learn_llm
+            threading.Thread(
+                target=self.domain_learner.maybe_learn,
+                args=(prep["query"], parsed.entities, agent_res.answer, agent_res.evidence_docs),
+                daemon=True,
+            ).start()
+
+        t_conf = time.perf_counter()
+        confidence = compute_confidence(
+            agent_res.evidence_docs,
+            parsed.intent,
+            active_path_count=max(1, len(agent_res.retrieval_paths_used)),
+            faithfulness_score=faith_report.faithfulness_score if faith_report else None,
+            safety_passed=agent_res.final_safety_passed,
+            crag_action=agent_res.crag_action,
+        )
+        stage_timings["confidence"] = round(time.perf_counter() - t_conf, 4)
+
+        verification_payload = {
+            "crag": {"action": agent_res.crag_action, "decisions": ctx.crag_decisions},
+            "faithfulness": faith_report.to_dict() if faith_report else None,
+            "safety": agent_res.safety_report,
+            "mode_routing": {"mode": "agent_loop", "reason": prep["mode_reason"], "signals": prep["mode_signals"]},
+            "first_draft_safety_passed": agent_res.first_draft_safety_passed,
+            "final_safety_passed": agent_res.final_safety_passed,
+            "stopped_reason": agent_res.stopped_reason,
+        }
+
+        return RAGResult(
+            answer=agent_res.answer,
+            sources=agent_res.sources,
+            intent=parsed.intent,
+            confidence=confidence,
+            conversation_id=state.conversation_id,
+            retrieval_paths_used=agent_res.retrieval_paths_used,
+            phenology=agent_res.phenology,
+            image_analysis=agent_res.image_analysis,
+            latency=round(time.time() - start_time, 4),
+            stage_timings=stage_timings,
+            rewritten_query=prep["rewritten_query"],
+            crag_action=agent_res.crag_action,
+            verification=verification_payload,
+            tool_calls=agent_res.tool_calls,
+            cache_hit=False,
+            execution_mode="agent_loop",
+            agent_trace=agent_res.agent_trace,
+            safety_revisions=agent_res.safety_revisions,
+            token_usage=agent_res.token_usage,
+        )
+
+    def _llm_is_configured(self) -> bool:
+        if self.llm is None:
+            return False
+        key = getattr(self.llm, "openai_api_key", None)
+        if hasattr(key, "get_secret_value"):
+            key = key.get_secret_value()
+        key_str = str(key or get_config("llm.external.api_key", "") or "")
+        return bool(key_str and not key_str.startswith("sk-unconfigured"))
+
+    def _retrieve_fuse_and_rerank(
+        self,
+        retrieval_query: str,
+        intent: str,
+        phenology_info: Optional[dict],
+        query_lang: str,
+        has_domain_terms: bool,
+        filters: dict,
+        expansion_queries: Optional[List[str]],
+        stage_timings: dict,
+    ) -> Tuple[List[dict], List[str]]:
+        """执行三路检索 + 软过滤回退 + RRF 融合 + 崖断剪枝与精排"""
+        active_paths = ["vector", "bm25", "kg"]
+        weights = DynamicWeightAdjuster.adjust(
+            intent,
+            phenology_info,
+            language=query_lang,
+            has_domain_terms=has_domain_terms,
+            active_paths=active_paths,
+        )
+
         _retrieval_timings: dict = {}
+        t_ret = time.perf_counter()
         all_results = parallel_retrieve(
-            query=query,
+            query=retrieval_query,
             vector_retriever=self.vector_retriever,
             bm25_retriever=self.bm25_retriever,
+            kg_retriever=self.kg_retriever,
             filters=filters,
             expansion_queries=expansion_queries,
             language=query_lang,
             timings=_retrieval_timings,
+            enable_kg=True,
         )
-        logger.info(f"多路检索完成: {list(all_results.keys())}, 耗时 {time.time()-retrieval_start:.2f}s")
-        _mark("retrieval")
-        if _retrieval_timings.get("vector") is not None:
-            stage_timings["retrieval_vector"] = round(_retrieval_timings["vector"], 4)
-        if _retrieval_timings.get("bm25") is not None:
-            stage_timings["retrieval_bm25"] = round(_retrieval_timings["bm25"], 4)
+        stage_timings["retrieval"] = round(stage_timings.get("retrieval", 0.0) + (time.perf_counter() - t_ret), 4)
+        for p in ("vector", "bm25", "kg"):
+            if _retrieval_timings.get(p) is not None:
+                stage_timings[f"retrieval_{p}"] = round(_retrieval_timings[p], 4)
 
-        # Step 8: RRF 融合
+        t_fuse = time.perf_counter()
         fused_results = rrf_fusion(
             all_results,
             weights=weights,
-            k=get_config("retrieval.rrf_k", 60),
+            k=int(get_config("retrieval.rrf_k", 60)),
             top_k=20,
         )
-        _mark("rrf_fusion")
 
-        # Step 9: Rerank 精排
-        top_k = get_config("reranker.top_k", 5)
-        # 转换为 LangChain Document 格式用于 Reranker
-        from langchain_core.documents import Document as LCDocument
+        # 软过滤兜底：若物候期强过滤后不足 min_docs，则放开过滤重检并合并（保留物候期匹配温和加分）
+        min_docs = int(get_config("retrieval.soft_filter_min_docs", 3))
+        if filters and len(fused_results) < min_docs:
+            logger.info(f"物候期过滤结果仅 {len(fused_results)} 条 (<{min_docs})，触发软过滤兜底重检")
+            unfiltered = parallel_retrieve(
+                query=retrieval_query,
+                vector_retriever=self.vector_retriever,
+                bm25_retriever=self.bm25_retriever,
+                kg_retriever=self.kg_retriever,
+                filters=None,
+                expansion_queries=expansion_queries,
+                language=query_lang,
+                enable_kg=True,
+            )
+            unfiltered_fused = rrf_fusion(
+                unfiltered,
+                weights=weights,
+                k=int(get_config("retrieval.rrf_k", 60)),
+                top_k=20,
+            )
+            # 对原本满足物候期过滤的文档给予温和加分并合并去重
+            matched_ids = {r.get("metadata", {}).get("chunk_id", r["text"][:80]) for r in fused_results}
+            for item in unfiltered_fused:
+                cid = item.get("metadata", {}).get("chunk_id", item["text"][:80])
+                if cid in matched_ids:
+                    item["rrf_score"] *= 1.15
+            fused_results = sorted(unfiltered_fused, key=lambda x: x["rrf_score"], reverse=True)[:20]
+            all_results = unfiltered
+
+        stage_timings["rrf_fusion"] = round(stage_timings.get("rrf_fusion", 0.0) + (time.perf_counter() - t_fuse), 4)
+
+        t_rerank = time.perf_counter()
         fused_docs = [
             LCDocument(
                 page_content=r["text"],
-                metadata={**r.get("metadata", {}), "rrf_score": r["rrf_score"],
-                          "retrieval_paths": r["retrieval_paths"], "source": r["source"]},
+                metadata={
+                    **(r.get("metadata", {}) or {}),
+                    "rrf_score": r["rrf_score"],
+                    "retrieval_paths": r["retrieval_paths"],
+                    "source": r["source"],
+                },
             )
             for r in fused_results
         ]
-        reranked_docs = self.reranker.compress_documents(fused_docs, query)
-        _mark("rerank")
+        if self.reranker is not None:
+            reranked_docs = self.reranker.compress_documents(fused_docs, retrieval_query)
+        else:
+            reranked_docs = fused_docs[:int(get_config("reranker.top_k", 5))]
+        stage_timings["rerank"] = round(stage_timings.get("rerank", 0.0) + (time.perf_counter() - t_rerank), 4)
 
-        # 转换回 dict 格式
-        top_docs = []
-        for doc in reranked_docs:
-            top_docs.append({
+        top_docs = [
+            {
                 "id": doc.metadata.get("chunk_id", ""),
                 "text": doc.page_content,
                 "source": doc.metadata.get("source", ""),
                 "page": doc.metadata.get("page", 0),
                 "score": doc.metadata.get("score", 0),
                 "rrf_score": doc.metadata.get("rrf_score", 0),
-                "rerank_score": doc.metadata.get("rerank_score", 0),
+                "rerank_score": doc.metadata.get("rerank_score", doc.metadata.get("rrf_score", 0)),
                 "retrieval_paths": doc.metadata.get("retrieval_paths", []),
                 "metadata": doc.metadata,
-            })
+            }
+            for doc in reranked_docs
+        ]
+        paths_used = [k for k, v in all_results.items() if v]
+        return top_docs, paths_used
 
-        state.last_retrieved_docs = top_docs
+    def _prepare_context_and_retrieve(
+        self,
+        query: str,
+        image_bytes: Optional[bytes],
+        image_api_type: str,
+        conversation_id: Optional[str],
+        phenology_date: Optional[str],
+        use_query_expansion: bool,
+        use_cache: bool,
+    ) -> dict:
+        """run() 与 run_stream() 共享的检索与 CRAG 门控前序阶段"""
+        stage_timings: dict = {}
+        t0 = time.perf_counter()
 
-        # Step 10: Prompt 组装
-        messages = build_chat_messages(
+        state: ConversationState = self.state_manager.get_or_create(conversation_id)
+
+        # 1. 初始查询解析
+        parsed = parse_query(
             query=query,
-            docs=top_docs,
-            intent=intent,
-            phenology=phenology_info,
-            image_analysis=image_analysis,
-            history=state.history,
+            has_image=(image_bytes is not None),
+            phenology_date=phenology_date,
         )
 
-        # Step 11: LLM 生成
-        try:
-            response = self.llm.invoke(messages)
-            llm_response = response.content
-        except Exception as e:
-            logger.error(f"LLM 生成失败: {e}")
-            llm_response = self._fallback_response(query, top_docs, intent)
-        _mark("llm_generate")
+        # 2. 多轮指代消解与查询改写
+        rewritten_query, was_rewritten = self.query_rewriter.rewrite(
+            query=query,
+            history=state.history,
+            last_entities=state.last_entities,
+            current_entities=parsed.entities,
+            use_llm=False,
+        )
+        retrieval_query = rewritten_query if was_rewritten else query
+        if was_rewritten:
+            parsed = parse_query(
+                query=retrieval_query,
+                has_image=(image_bytes is not None),
+                phenology_date=phenology_date,
+            )
 
-        # Step 12: 后处理
-        answer, sources = extract_citations(llm_response, top_docs)
-        _mark("post_process")
+        intent = parsed.intent
+        phenology_info = parsed.phenology
+        query_lang = parsed.language
+        state.current_intent = intent
+        state.current_phenology = phenology_info
+        stage_timings["query_parse"] = round(time.perf_counter() - t0, 4)
 
-        # Step 12.5: 词典自动沉淀（异步，不影响主流程）
-        threading.Thread(
-            target=self.domain_learner.maybe_learn,
-            args=(query, parsed.entities, answer),
-            daemon=True,
-        ).start()
+        # 3. 语义缓存快速命中（仅对纯文本、无新多轮改写或常规查询开启）
+        cache_enabled = bool(use_cache and get_config("cache.semantic_enabled", True))
+        tool_sig = ""
+        if cache_enabled and image_bytes is None:
+            plan_preview = self.tool_router.plan(retrieval_query, has_image=False, phenology=phenology_info)
+            tool_sig = ",".join(sorted(plan_preview.prediction_tools))
+            cached = self.semantic_cache.get(
+                query=retrieval_query,
+                intent=intent,
+                phenology_stage=(phenology_info or {}).get("name"),
+                has_image=False,
+                tool_signature=tool_sig,
+            )
+            if cached is not None:
+                stage_timings["cache_lookup"] = round(time.perf_counter() - t0, 4)
+                return {
+                    "cache_hit": True,
+                    "cached_result": cached,
+                    "state": state,
+                    "stage_timings": stage_timings,
+                }
 
-        # Step 13: 更新对话状态
-        self.state_manager.update(state, query, answer)
+        # 4. 多模态农情工具路由与并行执行
+        t_tool = time.perf_counter()
+        tool_exec: ToolExecutionResult = self.tool_router.plan_and_execute(
+            query=retrieval_query,
+            image_bytes=image_bytes,
+            image_api_type=image_api_type,
+            phenology=phenology_info,
+        )
+        if tool_exec.tool_calls:
+            stage_timings["tool_router"] = round(time.perf_counter() - t_tool, 4)
 
-        # Step 14: 置信度计算
-        confidence = compute_confidence(top_docs, intent)
-        _mark("confidence")
+        # 若视觉工具识别结果反推了更精确的物候期，则修正之
+        if tool_exec.phenology_override:
+            if phenology_info is None:
+                phenology_info = {"name": tool_exec.phenology_override, "source": "vision_tool"}
+            else:
+                phenology_info = {**phenology_info, "name": tool_exec.phenology_override, "source": "vision_tool"}
 
-        latency = time.time() - start_time
-        logger.info(f"RAG 完成: intent={intent}, confidence={confidence:.2f}, latency={latency:.2f}s")
+        # 5. 查询扩展（词典扩展 + 工具检索反馈词 + 可选 LLM 改写）
+        t_prep = time.perf_counter()
+        dict_variants = self.domain_expander.expand_query(retrieval_query)
+        has_domain_terms = self.domain_expander.has_domain_terms(retrieval_query)
+        expansion_queries: List[str] = list(dict_variants[1:]) if len(dict_variants) > 1 else []
+        if tool_exec.feedback_queries:
+            expansion_queries.extend(tool_exec.feedback_queries)
+        if use_query_expansion and self._llm_is_configured():
+            llm_rewrites = self._expand_query(retrieval_query)
+            if llm_rewrites:
+                expansion_queries.extend(llm_rewrites)
 
-        return RAGResult(
+        # 6. 构建过滤条件（修复旧版写错 "agronomy" 导致永不触发的 bug）
+        filters = {}
+        if phenology_info and intent in ("agronomy_advice", "agronomy"):
+            filters["phenology_stage"] = phenology_info["name"]
+        stage_timings["query_prep"] = round(time.perf_counter() - t_prep, 4)
+
+        # 7. 三路检索 + 融合 + 精排
+        top_docs, paths_used = self._retrieve_fuse_and_rerank(
+            retrieval_query=retrieval_query,
+            intent=intent,
+            phenology_info=phenology_info,
+            query_lang=query_lang,
+            has_domain_terms=has_domain_terms,
+            filters=filters,
+            expansion_queries=expansion_queries or None,
+            stage_timings=stage_timings,
+        )
+
+        # 8. CRAG 检索质量门控（ambiguous 时自动触发一次去过滤+词典全开重检）
+        crag_decision: CRAGDecision = CRAGDecision(action="correct", top1_score=1.0, top3_avg=1.0, reason="disabled")
+        if get_config("verification.crag_enabled", True):
+            crag_decision = self.crag_controller.evaluate_retrieval(
+                query=retrieval_query,
+                docs=top_docs,
+                entities=parsed.entities,
+                has_domain_terms=has_domain_terms,
+                has_image=(image_bytes is not None),
+                already_retried=False,
+            )
+            if crag_decision.action == "ambiguous":
+                logger.info(f"CRAG 触发重检: {crag_decision.reason}")
+                retry_queries = list(dict.fromkeys(expansion_queries + [retrieval_query]))
+                top_docs, paths_used = self._retrieve_fuse_and_rerank(
+                    retrieval_query=retrieval_query,
+                    intent=intent,
+                    phenology_info=phenology_info,
+                    query_lang=query_lang,
+                    has_domain_terms=True,
+                    filters={},  # 放弃过严过滤
+                    expansion_queries=retry_queries,
+                    stage_timings=stage_timings,
+                )
+                crag_decision = self.crag_controller.evaluate_retrieval(
+                    query=retrieval_query,
+                    docs=top_docs,
+                    entities=parsed.entities,
+                    has_domain_terms=has_domain_terms,
+                    has_image=(image_bytes is not None),
+                    already_retried=True,
+                )
+
+        state.last_retrieved_docs = top_docs
+        if parsed.entities:
+            state.last_entities = parsed.entities
+
+        return {
+            "cache_hit": False,
+            "state": state,
+            "parsed": parsed,
+            "query": query,
+            "retrieval_query": retrieval_query,
+            "rewritten_query": rewritten_query if was_rewritten else None,
+            "intent": intent,
+            "phenology_info": phenology_info,
+            "tool_exec": tool_exec,
+            "tool_sig": tool_sig,
+            "top_docs": top_docs,
+            "paths_used": paths_used,
+            "crag_decision": crag_decision,
+            "stage_timings": stage_timings,
+            "cache_enabled": cache_enabled,
+        }
+
+    def _finalize_postprocess(
+        self,
+        ctx: dict,
+        raw_llm_text: str,
+        start_time: float,
+    ) -> RAGResult:
+        """run() 与 run_stream() 共享的后处理：引用提取 + Claim 忠实度核验 + 用药安全护栏 + 词典沉淀 + 缓存"""
+        stage_timings = ctx["stage_timings"]
+        top_docs = ctx["top_docs"]
+        intent = ctx["intent"]
+        phenology_info = ctx["phenology_info"]
+        parsed = ctx["parsed"]
+        state: ConversationState = ctx["state"]
+        crag_decision: CRAGDecision = ctx["crag_decision"]
+        tool_exec: ToolExecutionResult = ctx["tool_exec"]
+
+        t_post = time.perf_counter()
+        if crag_decision.action == "abstain":
+            answer = self.crag_controller.ABSTAIN_ANSWER
+            sources = []
+        else:
+            answer, sources = extract_citations(raw_llm_text, top_docs)
+
+        # Claim 级忠实度核验
+        faith_report = None
+        if get_config("verification.faithfulness_enabled", True) and crag_decision.action != "abstain":
+            faith_report = self.faithfulness_verifier.verify(answer, top_docs)
+
+        # 农资用药安全硬护栏
+        safety_report = None
+        if get_config("verification.safety_guardrail_enabled", True) and crag_decision.action != "abstain":
+            safety_report = self.safety_guardrail.check(
+                answer=answer,
+                query=ctx["retrieval_query"],
+                phenology=phenology_info,
+                entities=parsed.entities,
+            )
+            if not safety_report.passed:
+                answer = safety_report.safe_answer
+
+        stage_timings["post_process"] = round(time.perf_counter() - t_post, 4)
+
+        # 异步触发领域词典沉淀（仅当非拒答时）
+        if crag_decision.action != "abstain":
+            learn_llm = self.llm if self._llm_is_configured() else None
+            self.domain_learner.llm = learn_llm
+            threading.Thread(
+                target=self.domain_learner.maybe_learn,
+                args=(ctx["query"], parsed.entities, answer, top_docs),
+                daemon=True,
+            ).start()
+
+        self.state_manager.update(state, ctx["query"], answer)
+
+        t_conf = time.perf_counter()
+        confidence = compute_confidence(
+            top_docs,
+            intent,
+            active_path_count=3,
+            faithfulness_score=faith_report.faithfulness_score if faith_report else None,
+            safety_passed=safety_report.passed if safety_report else None,
+            crag_action=crag_decision.action,
+        )
+        stage_timings["confidence"] = round(time.perf_counter() - t_conf, 4)
+
+        verification_payload = {
+            "crag": {
+                "action": crag_decision.action,
+                "top1_score": crag_decision.top1_score,
+                "top3_avg": crag_decision.top3_avg,
+                "reason": crag_decision.reason,
+            },
+            "faithfulness": faith_report.to_dict() if faith_report else None,
+            "safety": safety_report.to_dict() if safety_report else None,
+        }
+
+        latency = round(time.time() - start_time, 4)
+        result = RAGResult(
             answer=answer,
             sources=sources,
             intent=intent,
             confidence=confidence,
             conversation_id=state.conversation_id,
-            retrieval_paths_used=list(all_results.keys()),
+            retrieval_paths_used=ctx["paths_used"],
             phenology=phenology_info,
-            image_analysis=image_analysis,
+            image_analysis=tool_exec.image_analysis,
             latency=latency,
             stage_timings=stage_timings,
+            rewritten_query=ctx["rewritten_query"],
+            crag_action=crag_decision.action,
+            verification=verification_payload,
+            tool_calls=tool_exec.tool_calls,
+            cache_hit=False,
         )
+
+        # 写入语义缓存（仅缓存高忠实度、非拒答、无图片且工具未出错的结果）
+        if (
+            ctx.get("cache_enabled")
+            and tool_exec.image_analysis is None
+            and crag_decision.action != "abstain"
+            and (faith_report is None or faith_report.faithfulness_score >= 0.4)
+        ):
+            self.semantic_cache.put(
+                query=ctx["retrieval_query"],
+                intent=intent,
+                phenology_stage=(phenology_info or {}).get("name"),
+                value=result,
+                has_image=False,
+                tool_signature=ctx["tool_sig"],
+            )
+
+        return result
+
+    def run(
+        self,
+        query: str,
+        image_bytes: bytes = None,
+        image_api_type: str = "auto",
+        conversation_id: str = None,
+        phenology_date: str = None,
+        use_query_expansion: bool = False,
+        use_cache: bool = True,
+        mode: str = "auto",
+    ) -> RAGResult:
+        """RAG / Agent 双路径同步主入口"""
+        start_time = time.time()
+        prep = self._preprocess_query_and_mode(
+            query=query,
+            image_bytes=image_bytes,
+            conversation_id=conversation_id,
+            phenology_date=phenology_date,
+            requested_mode=mode,
+        )
+        if prep["effective_mode"] == "agent_loop":
+            return self._run_agent_mode(
+                prep=prep,
+                image_bytes=image_bytes,
+                image_api_type=image_api_type,
+                start_time=start_time,
+            )
+
+        ctx = self._prepare_context_and_retrieve(
+            query=query,
+            image_bytes=image_bytes,
+            image_api_type=image_api_type,
+            conversation_id=prep["state"].conversation_id,
+            phenology_date=phenology_date,
+            use_query_expansion=use_query_expansion,
+            use_cache=use_cache,
+        )
+
+        if ctx.get("cache_hit"):
+            cached: RAGResult = ctx["cached_result"]
+            latency = round(time.time() - start_time, 4)
+            return RAGResult(
+                answer=cached.answer,
+                sources=cached.sources,
+                intent=cached.intent,
+                confidence=cached.confidence,
+                conversation_id=ctx["state"].conversation_id,
+                retrieval_paths_used=cached.retrieval_paths_used,
+                phenology=cached.phenology,
+                image_analysis=cached.image_analysis,
+                latency=latency,
+                stage_timings=ctx["stage_timings"],
+                rewritten_query=cached.rewritten_query,
+                crag_action=cached.crag_action,
+                verification=cached.verification,
+                tool_calls=cached.tool_calls,
+                cache_hit=True,
+            )
+
+        crag_decision: CRAGDecision = ctx["crag_decision"]
+        top_docs = ctx["top_docs"]
+        tool_exec: ToolExecutionResult = ctx["tool_exec"]
+
+        t_gen = time.perf_counter()
+        if crag_decision.action == "abstain":
+            llm_response = self.crag_controller.ABSTAIN_ANSWER
+        elif not self._llm_is_configured():
+            llm_response = self._fallback_response(ctx["retrieval_query"], top_docs, ctx["intent"])
+        else:
+            messages = build_chat_messages(
+                query=ctx["retrieval_query"],
+                docs=top_docs,
+                intent=ctx["intent"],
+                phenology=ctx["phenology_info"],
+                image_analysis=tool_exec.image_analysis,
+                history=ctx["state"].history,
+                prediction_results=tool_exec.prediction_results,
+            )
+            try:
+                response = self.llm.invoke(messages)
+                llm_response = response.content
+            except Exception as e:
+                logger.error(f"LLM 生成失败: {e}")
+                llm_response = self._fallback_response(ctx["retrieval_query"], top_docs, ctx["intent"])
+
+        ctx["stage_timings"]["llm_generate"] = round(time.perf_counter() - t_gen, 4)
+        return self._finalize_postprocess(ctx, llm_response, start_time)
 
     async def run_stream(
         self,
         query: str,
         image_bytes: bytes = None,
-        image_api_type: str = "guoshi",
+        image_api_type: str = "auto",
         conversation_id: str = None,
         phenology_date: str = None,
         use_query_expansion: bool = False,
+        use_cache: bool = True,
+        mode: str = "auto",
     ) -> AsyncGenerator[dict, None]:
-        """
-        RAG 管线流式输出（SSE）
-
-        Yield 事件格式:
-            {"type": "sources", "data": [...]}
-            {"type": "chunk", "data": {"text": "..."}}
-            {"type": "done", "data": {...}}
-            {"type": "error", "data": {"message": "..."}}
-        """
+        """RAG / Agent 双路径流式输出（SSE），兼容既有前端协议并新增 agent_step 事件"""
         start_time = time.time()
-        _stage_t = time.perf_counter()
-        stage_timings: dict = {}
-
-        def _mark(name):
-            """记录自上个标记以来的阶段耗时（秒）"""
-            nonlocal _stage_t
-            now = time.perf_counter()
-            stage_timings[name] = round(now - _stage_t, 4)
-            _stage_t = now
-
-        # ── Phase 1: 检索（复用 run() 的步骤 1-9） ──
         try:
-            state = self.state_manager.get_or_create(conversation_id)
-
-            parsed = parse_query(
-                query=query,
-                has_image=(image_bytes is not None),
-                phenology_date=phenology_date,
+            prep = await asyncio.to_thread(
+                self._preprocess_query_and_mode,
+                query,
+                image_bytes,
+                conversation_id,
+                phenology_date,
+                mode,
             )
-            intent = parsed.intent
-            phenology_info = parsed.phenology
-            query_lang = parsed.language
-            state.current_intent = intent
-            state.current_phenology = phenology_info
 
-            logger.info(f"[stream] 查询意图: {intent}, 物候期: {phenology_info}")
-            _mark("query_parse")
+            if prep["effective_mode"] == "agent_loop":
+                event_q: queue.Queue = queue.Queue()
 
-            image_analysis = None
-            if image_bytes:
-                image_analysis = self._analyze_image(image_bytes, image_api_type)
-                _mark("image_analysis")
+                def _emit_step(ev: dict):
+                    event_q.put(ev)
 
-            expansion_queries = None
-            dict_variants = self.domain_expander.expand_query(query)
-            has_domain_terms = self.domain_expander.has_domain_terms(query)
-            if len(dict_variants) > 1:
-                expansion_queries = dict_variants
-            if use_query_expansion:
-                llm_rewrites = self._expand_query(query)
-                if llm_rewrites:
-                    if expansion_queries:
-                        expansion_queries.extend(llm_rewrites)
+                def _agent_worker():
+                    try:
+                        res = self._run_agent_mode(
+                            prep=prep,
+                            image_bytes=image_bytes,
+                            image_api_type=image_api_type,
+                            start_time=start_time,
+                            on_event=_emit_step,
+                        )
+                        event_q.put({"type": "__RESULT__", "data": res})
+                    except Exception as exc:
+                        event_q.put({"type": "error", "data": {"message": str(exc)}})
+                    finally:
+                        event_q.put(None)
+
+                threading.Thread(target=_agent_worker, daemon=True).start()
+                agent_result: Optional[RAGResult] = None
+                while True:
+                    ev = await asyncio.to_thread(event_q.get)
+                    if ev is None:
+                        break
+                    if ev.get("type") == "__RESULT__":
+                        agent_result = ev["data"]
+                    elif ev.get("type") == "error":
+                        yield ev
+                        return
                     else:
-                        expansion_queries = [query] + llm_rewrites
+                        yield ev
 
-            weights = DynamicWeightAdjuster.adjust(
-                intent, phenology_info, language=query_lang,
-                has_domain_terms=has_domain_terms
+                if agent_result is not None:
+                    yield {
+                        "type": "sources",
+                        "data": [
+                            {
+                                "ref_id": s.get("ref_id", i + 1),
+                                "source": s.get("source", ""),
+                                "chunk_id": s.get("chunk_id", ""),
+                                "rerank_score": s.get("rerank_score", 0),
+                            }
+                            for i, s in enumerate(agent_result.sources)
+                        ],
+                    }
+                    yield {"type": "chunk", "data": {"text": agent_result.answer}}
+                    yield {
+                        "type": "done",
+                        "data": {
+                            "intent": agent_result.intent,
+                            "confidence": agent_result.confidence,
+                            "conversation_id": agent_result.conversation_id,
+                            "retrieval_paths_used": agent_result.retrieval_paths_used,
+                            "phenology": agent_result.phenology,
+                            "image_analysis": agent_result.image_analysis,
+                            "latency": agent_result.latency,
+                            "stage_timings": agent_result.stage_timings,
+                            "sources": agent_result.sources,
+                            "rewritten_query": agent_result.rewritten_query,
+                            "crag_action": agent_result.crag_action,
+                            "verification": agent_result.verification,
+                            "tool_calls": agent_result.tool_calls,
+                            "cache_hit": False,
+                            "execution_mode": "agent_loop",
+                            "agent_trace": agent_result.agent_trace,
+                            "safety_revisions": agent_result.safety_revisions,
+                            "token_usage": agent_result.token_usage,
+                        },
+                    }
+                return
+
+            ctx = await asyncio.to_thread(
+                self._prepare_context_and_retrieve,
+                query,
+                image_bytes,
+                image_api_type,
+                prep["state"].conversation_id,
+                phenology_date,
+                use_query_expansion,
+                use_cache,
             )
 
-            filters = {}
-            phenology_filter_intents = {"agronomy"}
-            if phenology_info and intent in phenology_filter_intents:
-                filters["phenology_stage"] = phenology_info["name"]
+            if ctx.get("cache_hit"):
+                cached: RAGResult = ctx["cached_result"]
+                yield {
+                    "type": "sources",
+                    "data": [
+                        {
+                            "ref_id": s.get("ref_id", i + 1),
+                            "source": s.get("source", ""),
+                            "chunk_id": s.get("chunk_id", ""),
+                            "rerank_score": s.get("rerank_score", 0),
+                        }
+                        for i, s in enumerate(cached.sources)
+                    ],
+                }
+                yield {"type": "chunk", "data": {"text": cached.answer}}
+                yield {
+                    "type": "done",
+                    "data": {
+                        "intent": cached.intent,
+                        "confidence": cached.confidence,
+                        "conversation_id": ctx["state"].conversation_id,
+                        "retrieval_paths_used": cached.retrieval_paths_used,
+                        "phenology": cached.phenology,
+                        "image_analysis": cached.image_analysis,
+                        "latency": round(time.time() - start_time, 4),
+                        "stage_timings": ctx["stage_timings"],
+                        "sources": cached.sources,
+                        "rewritten_query": cached.rewritten_query,
+                        "crag_action": cached.crag_action,
+                        "verification": cached.verification,
+                        "tool_calls": cached.tool_calls,
+                        "cache_hit": True,
+                    },
+                }
+                return
 
-            _mark("query_prep")
+            top_docs = ctx["top_docs"]
+            crag_decision: CRAGDecision = ctx["crag_decision"]
+            tool_exec: ToolExecutionResult = ctx["tool_exec"]
 
-            retrieval_start = time.time()
-            _retrieval_timings: dict = {}
-            all_results = await asyncio.to_thread(
-                parallel_retrieve,
-                query=query,
-                vector_retriever=self.vector_retriever,
-                bm25_retriever=self.bm25_retriever,
-                filters=filters,
-                expansion_queries=expansion_queries,
-                language=query_lang,
-                timings=_retrieval_timings,
-            )
-            logger.info(f"[stream] 多路检索完成: {list(all_results.keys())}, 耗时 {time.time()-retrieval_start:.2f}s")
-            _mark("retrieval")
-            if _retrieval_timings.get("vector") is not None:
-                stage_timings["retrieval_vector"] = round(_retrieval_timings["vector"], 4)
-            if _retrieval_timings.get("bm25") is not None:
-                stage_timings["retrieval_bm25"] = round(_retrieval_timings["bm25"], 4)
-
-            fused_results = rrf_fusion(
-                all_results,
-                weights=weights,
-                k=get_config("retrieval.rrf_k", 60),
-                top_k=20,
-            )
-            _mark("rrf_fusion")
-
-            top_k = get_config("reranker.top_k", 5)
-            from langchain_core.documents import Document as LCDocument
-            fused_docs = [
-                LCDocument(
-                    page_content=r["text"],
-                    metadata={**r.get("metadata", {}), "rrf_score": r["rrf_score"],
-                              "retrieval_paths": r["retrieval_paths"], "source": r["source"]},
-                )
-                for r in fused_results
-            ]
-            reranked_docs = await asyncio.to_thread(
-                self.reranker.compress_documents, fused_docs, query
-            )
-            _mark("rerank")
-
-            top_docs = []
-            for doc in reranked_docs:
-                top_docs.append({
-                    "id": doc.metadata.get("chunk_id", ""),
-                    "text": doc.page_content,
-                    "source": doc.metadata.get("source", ""),
-                    "page": doc.metadata.get("page", 0),
-                    "score": doc.metadata.get("score", 0),
-                    "rrf_score": doc.metadata.get("rrf_score", 0),
-                    "rerank_score": doc.metadata.get("rerank_score", 0),
-                    "retrieval_paths": doc.metadata.get("retrieval_paths", []),
-                    "metadata": doc.metadata,
-                })
-
-            state.last_retrieved_docs = top_docs
-
-            # ── 发送 sources 事件 ──
             sources_for_client = [
                 {
                     "ref_id": i + 1,
@@ -476,128 +993,90 @@ class LangChainRAGPipeline:
             ]
             yield {"type": "sources", "data": sources_for_client}
 
-            # ── Phase 2: Prompt 组装 + LLM 流式生成 ──
-            _mark("prompt_build")
-            messages = build_chat_messages(
-                query=query,
-                docs=top_docs,
-                intent=intent,
-                phenology=phenology_info,
-                image_analysis=image_analysis,
-                history=state.history,
-            )
-
+            t_gen = time.perf_counter()
             full_text = ""
-            try:
-                # 用线程+队列将同步 stream 转为异步
-                q: queue.Queue = queue.Queue()
-                max_retries = 2
-
-                def _stream_worker():
-                    for attempt in range(max_retries):
-                        try:
-                            for chunk in self.llm.stream(messages):
-                                q.put(chunk.content)
-                            # 成功，放入结束标记并返回
-                            q.put(None)
-                            return
-                        except Exception as e:
-                            if attempt < max_retries - 1:
-                                # 重试前清空队列，避免重复
-                                while not q.empty():
-                                    q.get()
-                                logger.warning(f"[stream] LLM 第 {attempt+1} 次尝试失败，重试中: {e}")
-                                continue
-                            # 最后尝试也失败
-                            q.put(f"__ERROR__:{e}")
-                            q.put(None)
-
-                thread = threading.Thread(target=_stream_worker, daemon=True)
-                thread.start()
-
-                while True:
-                    token = await asyncio.to_thread(q.get)
-                    if token is None:
-                        break
-                    if isinstance(token, str) and token.startswith("__ERROR__:"):
-                        raise Exception(token[9:])
-                    full_text += token
-                    yield {"type": "chunk", "data": {"text": token}}
-
-            except Exception as e:
-                logger.error(f"[stream] LLM 生成失败: {e}")
-                full_text = self._fallback_response(query, top_docs, intent)
-                # 降级时一次性返回完整文本
+            if crag_decision.action == "abstain":
+                full_text = self.crag_controller.ABSTAIN_ANSWER
                 yield {"type": "chunk", "data": {"text": full_text}}
+            elif not self._llm_is_configured():
+                full_text = self._fallback_response(ctx["retrieval_query"], top_docs, ctx["intent"])
+                yield {"type": "chunk", "data": {"text": full_text}}
+            else:
+                messages = build_chat_messages(
+                    query=ctx["retrieval_query"],
+                    docs=top_docs,
+                    intent=ctx["intent"],
+                    phenology=ctx["phenology_info"],
+                    image_analysis=tool_exec.image_analysis,
+                    history=ctx["state"].history,
+                    prediction_results=tool_exec.prediction_results,
+                )
+                try:
+                    q: queue.Queue = queue.Queue()
+                    max_retries = 2
 
-            _mark("llm_generate")
+                    def _stream_worker():
+                        for attempt in range(max_retries):
+                            try:
+                                for chunk in self.llm.stream(messages):
+                                    q.put(chunk.content)
+                                q.put(None)
+                                return
+                            except Exception as e:
+                                if attempt < max_retries - 1:
+                                    while not q.empty():
+                                        q.get()
+                                    continue
+                                q.put(f"__ERROR__:{e}")
+                                q.put(None)
 
-            # ── Phase 3: 后处理 ──
-            answer, sources = await asyncio.to_thread(
-                extract_citations, full_text, top_docs
-            )
-            _mark("post_process")
+                    threading.Thread(target=_stream_worker, daemon=True).start()
+                    while True:
+                        token = await asyncio.to_thread(q.get)
+                        if token is None:
+                            break
+                        if isinstance(token, str) and token.startswith("__ERROR__:"):
+                            raise Exception(token[9:])
+                        full_text += token
+                        yield {"type": "chunk", "data": {"text": token}}
+                except Exception as e:
+                    logger.error(f"[stream] LLM 生成失败: {e}")
+                    full_text = self._fallback_response(ctx["retrieval_query"], top_docs, ctx["intent"])
+                    yield {"type": "chunk", "data": {"text": full_text}}
 
-            # 词典自动沉淀（异步，不影响主流程）
-            threading.Thread(
-                target=self.domain_learner.maybe_learn,
-                args=(query, parsed.entities, answer),
-                daemon=True,
-            ).start()
+            ctx["stage_timings"]["llm_generate"] = round(time.perf_counter() - t_gen, 4)
 
-            # 更新对话状态
-            self.state_manager.update(state, query, answer)
+            result = await asyncio.to_thread(self._finalize_postprocess, ctx, full_text, start_time)
+            # 若安全护栏追加了拦截提示，流式末段补发安全横幅给前端
+            safety_info = (result.verification or {}).get("safety") or {}
+            if safety_info and not safety_info.get("passed", True) and "【用药安全护栏提示】" in result.answer:
+                banner_idx = result.answer.find("【用药安全护栏提示】")
+                yield {"type": "chunk", "data": {"text": "\n\n" + result.answer[banner_idx:]}}
 
-            # 置信度计算
-            confidence = compute_confidence(top_docs, intent)
-            _mark("confidence")
-            latency = time.time() - start_time
-
-            logger.info(f"[stream] RAG 完成: intent={intent}, confidence={confidence:.2f}, latency={latency:.2f}s")
-
-            # ── 发送 done 事件 ──
             yield {
                 "type": "done",
                 "data": {
-                    "intent": intent,
-                    "confidence": confidence,
-                    "conversation_id": state.conversation_id,
-                    "retrieval_paths_used": list(all_results.keys()),
-                    "phenology": phenology_info,
-                    "image_analysis": image_analysis,
-                    "latency": latency,
-                    "stage_timings": stage_timings,
-                    "sources": sources,
+                    "intent": result.intent,
+                    "confidence": result.confidence,
+                    "conversation_id": result.conversation_id,
+                    "retrieval_paths_used": result.retrieval_paths_used,
+                    "phenology": result.phenology,
+                    "image_analysis": result.image_analysis,
+                    "latency": result.latency,
+                    "stage_timings": result.stage_timings,
+                    "sources": result.sources,
+                    "rewritten_query": result.rewritten_query,
+                    "crag_action": result.crag_action,
+                    "verification": result.verification,
+                    "tool_calls": result.tool_calls,
+                    "cache_hit": result.cache_hit,
                 },
             }
-
         except Exception as e:
             logger.error(f"[stream] 管线异常: {e}")
             yield {"type": "error", "data": {"message": str(e)}}
 
-    def _analyze_image(self, image_bytes: bytes, api_type: str) -> dict:
-        """调用外部图像识别 API"""
-        try:
-            api_map = {
-                "cixionghua": self.api_client.detect_cixionghua,
-                "huasui": self.api_client.detect_huasui,
-                "shaoliang": self.api_client.detect_shaoliang,
-                "kaihualv": self.api_client.detect_kaihualv,
-                "zuoguolv": self.api_client.detect_zuoguolv,
-                "baidian": self.api_client.detect_baidian,
-                "guoshi": self.api_client.detect_guoshi,
-                "shao": self.api_client.detect_shao,
-                "dizhuchong": self.api_client.detect_dizhuchong,
-            }
-            if api_type in api_map:
-                return api_map[api_type](image_bytes)
-            return {"error": f"不支持的 API 类型: {api_type}"}
-        except Exception as e:
-            logger.error(f"图像分析失败: {e}")
-            return {"error": str(e)}
-
     def _expand_query(self, query: str) -> Optional[List[str]]:
-        """查询扩展（LLM 改写）"""
         try:
             from retrieval.query_expansion import QueryExpander
             expander = QueryExpander(_LLMWrapper(create_llm_for_expansion()))
@@ -607,22 +1086,19 @@ class LangChainRAGPipeline:
             return None
 
     def _fallback_response(self, query: str, docs: List[dict], intent: str) -> str:
-        """LLM 不可用时的降级响应"""
+        """LLM 未配置或不可用时的可溯源结构化降级响应"""
         if not docs:
-            return "知识库中暂无此方面的信息，建议咨询当地农技部门。"
+            return self.crag_controller.ABSTAIN_ANSWER
 
-        parts = ["【基于知识库检索结果】\n"]
+        parts = ["核心结论：已基于知识库检索到以下权威参考依据（当前为离线检索模式）。\n"]
         for i, doc in enumerate(docs, 1):
             source = doc.get("source", "未知来源")
-            text = doc.get("text", "")[:500]
-            parts.append(f"[{i}] 来源：{source}\n{text}\n")
-
-        parts.append(f"\n（注：LLM 未配置，以上为检索到的原始文档。"
-                     f"请启动推理服务以获得 AI 完整回答。）")
+            text = doc.get("text", "")[:400].strip()
+            parts.append(f"[{i}] 来源：{source}\n{text}")
+        parts.append("\n来源：" + "".join(f"[{i}]" for i in range(1, len(docs) + 1)))
         return "\n".join(parts)
 
 
-# 模块级单例
 _pipeline: Optional[LangChainRAGPipeline] = None
 
 

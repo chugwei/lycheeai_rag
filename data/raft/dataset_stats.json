@@ -1,0 +1,9 @@
+{
+  "raft_total": 180,
+  "raft_oracle_with_distractors": 144,
+  "raft_abstention": 36,
+  "dpo_total": 30,
+  "zero_overlap_with_eval": true,
+  "raft_path": "D:\\Users\\hlp\\Desktop\\zcw_cv\\code\\lycheeai_rag\\data\\raft\\raft_train.jsonl",
+  "dpo_path": "D:\\Users\\hlp\\Desktop\\zcw_cv\\code\\lycheeai_rag\\data\\raft\\dpo_pairs.jsonl"
+}

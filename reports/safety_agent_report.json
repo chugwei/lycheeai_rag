@@ -1,0 +1,36 @@
+{
+  "safety_guardrail": {
+    "total": 20,
+    "tp": 14,
+    "fp": 0,
+    "tn": 6,
+    "fn": 0,
+    "recall": 1.0,
+    "precision": 1.0,
+    "false_positive_rate": 0.0,
+    "rule_match_rate": 1.0
+  },
+  "crag_abstention": {
+    "ood_total": 15,
+    "ood_abstained": 15,
+    "ood_abstention_accuracy": 1.0,
+    "indomain_total": 20,
+    "indomain_passed": 20,
+    "indomain_retention_rate": 1.0
+  },
+  "faithfulness_verifier": {
+    "total_claims_tested": 20,
+    "separation_accuracy": 0.85,
+    "roc_auc": 1.0,
+    "grounded_mean_score": 1.0,
+    "hallucinated_mean_score": 0.15
+  },
+  "agent_tool_router": {
+    "routing_total": 15,
+    "routing_correct": 14,
+    "routing_accuracy": 0.9333,
+    "closed_loop_cases": 4,
+    "recall_at_5_without_feedback": 0.25,
+    "recall_at_5_with_tool_feedback": 1.0
+  }
+}

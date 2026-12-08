@@ -8,6 +8,7 @@ BM25 关键词检索索引（支持中英文双语）
 - BM25 在处理专有名词和数值信息时补充向量检索的不足
 - 英文内容使用正则分词，中文内容使用 jieba 分词
 """
+import json
 import re
 import pickle
 from pathlib import Path
@@ -19,6 +20,54 @@ from loguru import logger
 
 from .models import Chunk
 from config.settings import get_config
+
+_DOMAIN_JIEBA_LOADED = False
+
+
+def ensure_domain_jieba_dict():
+    """将领域词典专有名词注入 jieba，避免农业术语被切碎（仅执行一次）。"""
+    global _DOMAIN_JIEBA_LOADED
+    if _DOMAIN_JIEBA_LOADED:
+        return
+    _DOMAIN_JIEBA_LOADED = True
+
+    dict_path = Path(__file__).parent.parent / "data" / "domain_dict.json"
+    terms = set()
+    if dict_path.exists():
+        try:
+            data = json.loads(dict_path.read_text(encoding="utf-8"))
+            for section in ("synonyms", "colloquial", "abbreviations", "stage_aliases"):
+                sec_data = data.get(section, {})
+                for k, vals in sec_data.items():
+                    terms.add(k)
+                    if isinstance(vals, list):
+                        terms.update(v for v in vals if isinstance(v, str))
+            for k, entries in data.get("learned", {}).items():
+                terms.add(k)
+                if isinstance(entries, list):
+                    for e in entries:
+                        if isinstance(e, dict) and e.get("term"):
+                            terms.add(e["term"])
+        except Exception as exc:
+            logger.debug(f"加载领域词典到 jieba 失败: {exc}")
+
+    # 补充高频农技药剂、禁用农药、病害与品种专名
+    terms.update({
+        "霜疫霉病", "蒂蛀虫", "荔枝蝽", "甲霜灵", "精甲霜灵", "代森锰锌",
+        "吡唑醚菌酯", "氯虫苯甲酰胺", "高效氯氟氰菊酯", "乙基多杀菌素",
+        "甲基托布津", "苯醚甲环唑", "石硫合剂", "波尔多液", "白糖罂",
+        "糯米糍", "妃子笑", "仙进奉", "增城挂绿", "安全间隔期", "环割保果",
+        "花芽分化", "花穗生长期", "果实膨大期", "秋梢萌动", "秋梢老熟",
+        "毒死蜱", "甲胺磷", "克百威", "三唑磷", "氧乐果", "呋喃丹", "灭多威",
+    })
+
+    added = 0
+    for term in terms:
+        clean = term.strip()
+        if 2 <= len(clean) <= 12 and any("\u4e00" <= ch <= "\u9fff" for ch in clean):
+            jieba.add_word(clean, freq=1000000)
+            added += 1
+    logger.debug(f"已向 jieba 注入 {added} 个荔枝领域词条")
 
 
 class BM25Indexer:
@@ -49,7 +98,9 @@ class BM25Indexer:
         "again", "further", "then", "once", "here", "there", "to",
     }
 
-    def __init__(self):
+    def __init__(self, use_domain_dict: bool = True):
+        if use_domain_dict:
+            ensure_domain_jieba_dict()
         self.index_path = Path(get_config("bm25.index_path", "./indexes/bm25_index.pkl"))
         self.index_path.parent.mkdir(parents=True, exist_ok=True)
         self.bm25: Optional[BM25Okapi] = None

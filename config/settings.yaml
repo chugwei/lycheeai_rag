@@ -14,16 +14,16 @@ llm:
   # 后端选择: "external" | "openai" | "ollama" | "auto" (自动检测, external优先)
   backend: "external"
 
-  # ── 外部 LLM 配置 (默认推理后端: DeepSeek-v4-Flash via SenseNova) ──
+  # ── 外部 LLM 配置 (默认推理后端: Qwen3.8-Flash via Alibaba DashScope) ──
   external:
     # 外部 LLM API 地址 (OpenAI 兼容格式)
-    base_url: "https://token.sensenova.cn/v1"
+    base_url: "https://dashscope.aliyuncs.com/compatible-mode/v1"
     # API 密钥 (支持环境变量 ${VAR_NAME} 格式, 从 .env 注入)
     api_key: "${EXTERNAL_API_KEY}"
     # 模型名称
-    model: "deepseek-v4-flash" #sensenova-6.7-flash-lite
+    model: "qwen3.8-flash"
     # 额外请求体参数（按模型不同而不同），JSON 格式
-    # deepseek-v4-flash 支持: {"enable_thinking": false} 可关闭 CoT 推理加速
+    # {"enable_thinking": false} 可关闭 CoT 推理加速
     extra_body: '{"enable_thinking": false}'
 
   # ── OpenAI 兼容推理配置 (Transformers + FastAPI, 本地GPU备选) ──
@@ -69,12 +69,20 @@ bilingual:
   bm25_tokenizer: "auto"
 
 # -------------------- Reranker 精排配置 --------------------
-# bge-reranker-base (278M) 比 large (560M) 快 2 倍, CPU 模式推荐
-# CPU 不支持 fp16, use_fp16 必须为 false
+# 支持多后端: "auto" (CUDA FP16 -> ONNX INT8 -> Torch CPU) | "cuda_fp16" | "onnx_int8" | "torch_cpu"
 reranker:
   model_name: "BAAI/bge-reranker-base"
-  use_fp16: false
+  backend: "auto"
+  onnx_dir: "./indexes/onnx_reranker"
+  finetuned_model_path: "./indexes/models/lychee-bge-reranker-ft"
+  use_finetuned: false
+  use_fp16: true
+  max_length: 256
+  batch_size: 8
   top_k: 5                 # 精排后返回数量
+  prune_min_keep: 8        # 崖断剪枝最少保留候选数
+  prune_max_candidates: 14 # 精排最多送入候选数
+  prune_score_ratio: 0.45  # RRF 分数低于 top1 * ratio 时剪枝
 
 # -------------------- 向量数据库配置 --------------------
 # 支持三种模式：
@@ -131,25 +139,67 @@ pdf:
   min_text_length: 50         # 小于此字数视为扫描页
 
 # -------------------- 检索融合配置 --------------------
-# 实际检索路径: vector + bm25
+# 实际检索路径: vector + bm25 + kg
 retrieval:
   # 各路检索的默认权重
   weights:
     vector: 1.0
-    bm25: 0.8
+    bm25: 0.85
+    kg: 1.1
   # RRF 融合参数
   rrf_k: 60
   # 各路召回数量
   vector_top_k: 20
   bm25_top_k: 20
+  kg_top_k: 12
+  soft_filter_min_docs: 3
   # 单路检索超时（秒）
   timeout: 5.0
+
+# -------------------- 可信验证与安全护栏配置 --------------------
+verification:
+  faithfulness_enabled: true
+  supported_threshold: 0.45
+  weak_threshold: 0.25
+  crag_enabled: true
+  crag_correct_threshold: 0.45
+  crag_abstain_threshold: 0.22
+  safety_guardrail_enabled: true
+  safety_rules_path: "./data/pesticide_safety_rules.json"
+  harvest_default_window_days: 7
+
+# -------------------- 语义缓存配置 --------------------
+cache:
+  semantic_enabled: true
+  similarity_threshold: 0.96
+  max_entries: 256
+  ttl_seconds: 1800
+
+# -------------------- Agent Loop 智能体循环配置 --------------------
+agent:
+  enabled: true
+  default_mode: "auto"       # auto | fast_rag | agent_loop
+  max_steps: 8
+  max_safety_revisions: 2
+  max_duplicate_blocks: 2
+  temperature: 0.2
+  max_tokens: 1024
+  request_timeout: 45
+  enable_mandatory_safety_gate: true
+
+# -------------------- 领域词典自动沉淀配置 --------------------
+domain_learner:
+  staging_path: "./data/learned_candidates.json"
+  auto_promote_confidence: 0.85
+  auto_promote_min_hits: 2
 
 # -------------------- 外部图像识别 API 配置 --------------------
 # 13个荔枝图像识别/病虫害预测 API（已在接口文档中定义）
 external_api:
   base_url: "http://89568cq9zc12.vicp.fun"
   timeout: 60
+  router_timeout: 5.0
+  auto_route: true
   retry_times: 2
   # 默认城市编码（从化区）
   default_city_code: "441284"

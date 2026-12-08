@@ -1,0 +1,53 @@
+{
+  "reranker_backends": {
+    "torch_cpu": {
+      "available": true,
+      "active_backend": "torch_cpu",
+      "mean_20pairs_ms": 2335.16,
+      "mean_pruned_ms": 938.51,
+      "spearman_vs_fp32": 1.0
+    },
+    "onnx_int8": {
+      "available": true,
+      "active_backend": "onnx_int8",
+      "mean_20pairs_ms": 1604.57,
+      "mean_pruned_ms": 565.98,
+      "spearman_vs_fp32": 0.9383
+    },
+    "cuda_fp16": {
+      "available": true,
+      "active_backend": "cuda_fp16",
+      "mean_20pairs_ms": 1118.79,
+      "mean_pruned_ms": 448.66,
+      "spearman_vs_fp32": 1.0
+    },
+    "cuda_fp32": {
+      "available": true,
+      "active_backend": "cuda_fp32",
+      "mean_20pairs_ms": 361.47,
+      "mean_pruned_ms": 147.35,
+      "spearman_vs_fp32": 1.0
+    }
+  },
+  "pipeline_end_to_end": {
+    "llm_configured": false,
+    "reranker_backend": "cuda_fp32",
+    "cold_mean_ms": 1226.83,
+    "cold_p95_ms": 1263.93,
+    "warm_mean_ms": 0.26,
+    "warm_cache_hit_rate": 1.0,
+    "cold_stage_avg_ms": {
+      "query_parse": 0.26,
+      "query_prep": 0.05,
+      "retrieval": 42.17,
+      "retrieval_vector": 27.36,
+      "retrieval_bm25": 27.99,
+      "retrieval_kg": 0.66,
+      "rrf_fusion": 0.11,
+      "rerank": 581.88,
+      "llm_generate": 0.0,
+      "post_process": 601.1,
+      "confidence": 0.0
+    }
+  }
+}

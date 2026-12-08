@@ -10,6 +10,7 @@
 """
 import json
 import os
+import threading
 from pathlib import Path
 from typing import List, Dict, Set
 from datetime import datetime
@@ -25,6 +26,7 @@ class DomainExpander:
                 Path(__file__).parent.parent / "data" / "domain_dict.json"
             )
         self.dict_path = dict_path
+        self._lock = threading.Lock()
         self._load()
 
     def _load(self):
@@ -147,7 +149,7 @@ class DomainExpander:
     def learn_term(self, source_query: str, term: str,
                    standard_term: str, confidence: float = 0.8):
         """
-        自动沉淀：将新词写入learned层
+        自动沉淀：将新词写入learned层（线程安全 + 原子写盘）
 
         Args:
             source_query: 来源用户query
@@ -155,34 +157,35 @@ class DomainExpander:
             standard_term: 对应的标准术语
             confidence: 置信度
         """
-        if standard_term not in self.learned:
-            self.learned[standard_term] = []
+        with self._lock:
+            if standard_term not in self.learned:
+                self.learned[standard_term] = []
 
-        # 去重
-        existing_terms = {e.get("term") for e in self.learned[standard_term]
-                          if isinstance(e, dict)}
-        if term in existing_terms:
-            return
+            # 去重
+            existing_terms = {e.get("term") for e in self.learned[standard_term]
+                              if isinstance(e, dict)}
+            if term in existing_terms:
+                return
 
-        entry = {
-            "term": term,
-            "source_query": source_query,
-            "confidence": confidence,
-            "timestamp": datetime.now().isoformat(),
-        }
-        self.learned[standard_term].append(entry)
+            entry = {
+                "term": term,
+                "source_query": source_query,
+                "confidence": confidence,
+                "timestamp": datetime.now().isoformat(),
+            }
+            self.learned[standard_term].append(entry)
 
-        # 更新反向索引
-        self._reverse[term] = standard_term
-        self._all_terms.add(term)
+            # 更新反向索引
+            self._reverse[term] = standard_term
+            self._all_terms.add(term)
 
-        # 持久化
-        self._save()
-        logger.info(f"词典沉淀: '{term}' → '{standard_term}' "
-                    f"(来源: '{source_query}', 置信度: {confidence})")
+            # 持久化
+            self._save()
+            logger.info(f"词典沉淀: '{term}' → '{standard_term}' "
+                        f"(来源: '{source_query}', 置信度: {confidence})")
 
     def _save(self):
-        """持久化词典"""
+        """原子持久化词典"""
         data = {
             "synonyms": self.synonyms,
             "colloquial": self.colloquial,
@@ -190,8 +193,14 @@ class DomainExpander:
             "stage_aliases": self.stage_aliases,
             "learned": self.learned,
         }
-        with open(self.dict_path, "w", encoding="utf-8") as f:
+        target = Path(self.dict_path)
+        target.parent.mkdir(parents=True, exist_ok=True)
+        tmp_path = target.with_suffix(".json.tmp")
+        with open(tmp_path, "w", encoding="utf-8") as f:
             json.dump(data, f, ensure_ascii=False, indent=2)
+            f.flush()
+            os.fsync(f.fileno())
+        os.replace(tmp_path, target)
 
     def get_stats(self) -> dict:
         """获取词典统计信息"""

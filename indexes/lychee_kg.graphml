@@ -1,9 +1,13 @@
 <?xml version='1.0' encoding='utf-8'?>
-<graphml xmlns="http://graphml.graphdrawing.org/xmlns" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://graphml.graphdrawing.org/xmlns http://graphml.graphdrawing.org/xmlns/1.0/graphml.xsd"><key id="d15" for="edge" attr.name="relation" attr.type="string"/>
-<key id="d14" for="node" attr.name="characteristic" attr.type="string"/>
-<key id="d13" for="node" attr.name="precautions" attr.type="string"/>
-<key id="d12" for="node" attr.name="dosage" attr.type="string"/>
-<key id="d11" for="node" attr.name="type" attr.type="string"/>
+<graphml xmlns="http://graphml.graphdrawing.org/xmlns" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://graphml.graphdrawing.org/xmlns http://graphml.graphdrawing.org/xmlns/1.0/graphml.xsd"><key id="d19" for="edge" attr.name="rel_type" attr.type="string"/>
+<key id="d18" for="node" attr.name="characteristic" attr.type="string"/>
+<key id="d17" for="node" attr.name="precautions" attr.type="string"/>
+<key id="d16" for="node" attr.name="alkaline" attr.type="string"/>
+<key id="d15" for="node" attr.name="flower_safe" attr.type="string"/>
+<key id="d14" for="node" attr.name="phi_days" attr.type="string"/>
+<key id="d13" for="node" attr.name="dosage" attr.type="string"/>
+<key id="d12" for="node" attr.name="type" attr.type="string"/>
+<key id="d11" for="node" attr.name="correction" attr.type="string"/>
 <key id="d10" for="node" attr.name="key_characteristics" attr.type="string"/>
 <key id="d9" for="node" attr.name="month_range" attr.type="string"/>
 <key id="d8" for="node" attr.name="solar_term" attr.type="string"/>
@@ -17,299 +21,787 @@
 <key id="d0" for="node" attr.name="label" attr.type="string"/>
 <graph edgedefault="directed"><node id="霜疫霉病">
   <data key="d0">Disease</data>
-  <data key="d1">荔枝霜疫霉病</data>
-  <data key="d2">由荔枝霜疫霉菌引起，主要危害果实、花穗和嫩叶，是荔枝最严重的病害之一</data>
+  <data key="d1">荔枝霜疫霉病,疫霉病,霜疫病</data>
+  <data key="d2">由荔枝霜疫霉菌引起的毁灭性真菌(卵菌)病害，主要危害花穗、幼果、成熟果实和嫩叶</data>
   <data key="d3">高</data>
-  <data key="d4">连续阴雨、温度20-25°C、空气湿度&gt;85%时极易发生</data>
-  <data key="d5">果实表面出现褐色不规则病斑，湿度大时病斑上长出白色霉层，最终导致果实腐烂脱落</data>
+  <data key="d4">连续阴雨3天以上、温度20-25°C、空气湿度&gt;85%、果园排水不良及树冠郁闭时极易暴发；树盘下落花落果上的越冬卵孢子是主要初侵染源</data>
+  <data key="d5">果实出现褐色不规则水渍状病斑，高湿时表面长出白色霜状霉层，3-5天内腐烂脱落；花穗枯死变褐</data>
 </node>
 <node id="炭疽病">
   <data key="d0">Disease</data>
   <data key="d1">荔枝炭疽病</data>
-  <data key="d2">由胶孢炭疽菌引起，危害果实、叶片和嫩梢</data>
-  <data key="d3">中</data>
-  <data key="d4">高温高湿环境，25-32°C时发病严重，伤口感染</data>
-  <data key="d5">果实表面出现褐色凹陷病斑，后期病斑上产生粉红色黏孢子团</data>
+  <data key="d2">由胶孢炭疽菌引起，危害果实、叶片、嫩梢和花穗，具有潜伏侵染特性</data>
+  <data key="d3">高</data>
+  <data key="d4">高温高湿环境（25-32°C）、台风暴雨造成伤口及贮藏运输期间高温高湿易诱发</data>
+  <data key="d5">果面出现褐色圆形或近圆形凹陷病斑，后期产生粉红色黏孢子团；叶片边缘干枯或产生轮纹斑</data>
 </node>
 <node id="酸腐病">
   <data key="d0">Disease</data>
   <data key="d1">荔枝酸腐病</data>
-  <data key="d2">由白地霉菌引起，主要危害成熟果实</data>
+  <data key="d2">由白地霉菌引起的果实腐烂病害，主要危害近成熟期和采后贮运果实</data>
   <data key="d3">中</data>
-  <data key="d4">果实成熟期高温高湿，虫害伤口感染</data>
-  <data key="d5">果肉变酸腐烂，流出酸臭汁液，果皮变褐</data>
+  <data key="d4">成熟期高温高湿，常经由蒂蛀虫蛀孔、裂果或机械伤伤口侵染</data>
+  <data key="d5">果肉软化变酸腐烂，流出酸臭汁液，果皮变褐，表面出现白色酵母状菌丝</data>
 </node>
 <node id="溃疡病">
   <data key="d0">Disease</data>
   <data key="d1">荔枝溃疡病</data>
-  <data key="d2">危害枝干和叶片，造成树势衰弱</data>
+  <data key="d2">危害枝干和叶片，造成树皮开裂流胶、树势衰弱</data>
   <data key="d3">中</data>
-  <data key="d4">树体伤口感染，管理粗放</data>
-  <data key="d5">枝干上出现溃疡状病斑，皮层坏死开裂</data>
+  <data key="d4">枝干虫伤、机械伤或冻害伤口感染，通风透光差、管理粗放果园重发</data>
+  <data key="d5">枝干出现褐色凹陷或隆起溃疡状病斑，皮层坏死开裂</data>
+</node>
+<node id="煤烟病">
+  <data key="d0">Disease</data>
+  <data key="d1">煤污病,黑霉病</data>
+  <data key="d2">真菌附生在蚜虫、介壳虫、蝽象等害虫分泌的蜜露上，阻碍叶片光合作用</data>
+  <data key="d3">中</data>
+  <data key="d4">蚜虫、介壳虫、粉虱等刺吸式害虫危害严重且果园郁闭高湿</data>
+  <data key="d5">叶面、枝梢和果面覆有一层黑色煤灰状霉层，用手可抹去</data>
+</node>
+<node id="灰霉病">
+  <data key="d0">Disease</data>
+  <data key="d1">荔枝灰霉病</data>
+  <data key="d2">花期低温高湿条件下易发生，导致花穗腐烂落花</data>
+  <data key="d3">中</data>
+  <data key="d4">花期遇连续低温阴雨、湿度大、树冠密闭</data>
+  <data key="d5">花朵和花穗变褐腐烂，潮湿时表面长出灰色霉层</data>
+</node>
+<node id="叶斑病">
+  <data key="d0">Disease</data>
+  <data key="d1">荔枝叶斑病,褐斑病</data>
+  <data key="d2">危害荔枝叶片，引起早落叶并削弱树势</data>
+  <data key="d3">低</data>
+  <data key="d4">高温多雨、树势弱或偏施氮肥</data>
+  <data key="d5">叶片产生褐色至灰白色不规则斑点，严重时病斑连片焦枯</data>
+</node>
+<node id="鬼扫病">
+  <data key="d0">Disease</data>
+  <data key="d1">荔枝丛枝病,龙眼鬼帚病</data>
+  <data key="d2">类菌原体或病毒引起的系统性病害，导致枝梢丛生畸形</data>
+  <data key="d3">中</data>
+  <data key="d4">带病接穗传播及木虱、蝽象等传毒媒介害虫刺吸传播</data>
+  <data key="d5">新梢节间缩短、丛生呈扫帚状，花穗畸形无法坐果</data>
 </node>
 <node id="蒂蛀虫">
   <data key="d0">Pest</data>
-  <data key="d1">荔枝蒂蛀虫</data>
-  <data key="d2">荔枝最重要的害虫，幼虫蛀入果实危害</data>
-  <data key="d6">一年发生10-11代，世代重叠</data>
-  <data key="d7">幼虫蛀食果实蒂部，导致落果；成虫昼伏夜出</data>
+  <data key="d1">荔枝蒂蛀虫,蛀蒂虫,果蛀虫</data>
+  <data key="d2">荔枝最具毁灭性的蛀果与蛀梢害虫，未防果园虫果率可达60-80%</data>
+  <data key="d6">广东产区一年发生10-11代，世代重叠严重；以幼虫在冬梢和早熟品种花穗越冬</data>
+  <data key="d7">成虫昼伏夜出，产卵于果蒂或幼果缝隙；幼虫蛀食果蒂和果核基部导致落果、果蒂出虫粪，也蛀食秋梢嫩茎；成虫羽化高峰/化蛹率达防治指标时需及时喷药</data>
 </node>
 <node id="荔枝蝽">
   <data key="d0">Pest</data>
-  <data key="d1">蝽象</data>
-  <data key="d2">刺吸式害虫，吸食嫩梢、花穗和幼果汁液</data>
-  <data key="d6">一年发生1代，以成虫越冬</data>
-  <data key="d7">成虫和若虫吸食汁液，导致落花落果，分泌臭液</data>
+  <data key="d1">蝽象,椿象,荔枝椿象,臭屁虫</data>
+  <data key="d2">刺吸式重要害虫，成虫和若虫刺吸嫩梢、花穗、幼果汁液并分泌臭液</data>
+  <data key="d6">一年发生1代，以成虫在背风向阳叶背越冬，2-3月出蛰产卵，4-5月若虫盛发</data>
+  <data key="d7">造成大量落花落果及嫩梢枯萎，受惊分泌恶臭酸性液灼伤嫩梢果实；可释放平腹小蜂生物防治，化学防治重点抓越冬成虫和1-3龄若虫期</data>
 </node>
 <node id="卷叶蛾">
   <data key="d0">Pest</data>
-  <data key="d1">荔枝卷叶蛾</data>
-  <data key="d2">幼虫吐丝卷叶危害嫩叶和幼果</data>
+  <data key="d1">荔枝卷叶蛾,卷叶虫</data>
+  <data key="d2">鳞翅目害虫，幼虫吐丝卷叶或蛀食花穗和幼果</data>
   <data key="d6">一年发生5-6代</data>
-  <data key="d7">幼虫卷叶取食，也蛀食幼果</data>
+  <data key="d7">幼虫吐丝将嫩叶卷成筒状潜伏取食，花期蛀食花蕾，果期蛀食果皮</data>
 </node>
 <node id="蓟马">
   <data key="d0">Pest</data>
   <data key="d1">荔枝蓟马</data>
-  <data key="d2">吸食嫩梢和花穗汁液</data>
-  <data key="d6">一年发生多代，世代重叠</data>
-  <data key="d7">成虫和若虫锉吸嫩叶、花穗汁液，造成叶片卷曲</data>
+  <data key="d2">小型锉吸式害虫，重点危害嫩梢和花穗</data>
+  <data key="d6">一年发生多代，花期至秋梢期高发</data>
+  <data key="d7">锉吸嫩叶和花穗汁液，引起叶片皱缩卷曲、花朵畸形脱落</data>
+</node>
+<node id="红蜘蛛">
+  <data key="d0">Pest</data>
+  <data key="d1">叶螨,柑橘红蜘蛛</data>
+  <data key="d2">高温干旱季节易暴发，刺吸叶片叶绿素</data>
+  <data key="d6">一年发生10余代，春旱和秋旱高发</data>
+  <data key="d7">在叶背和叶面刺吸汁液，导致叶片失绿呈灰白色或红褐色细点并提前落叶</data>
+</node>
+<node id="瘿螨">
+  <data key="d0">Pest</data>
+  <data key="d1">毛毡病,荔枝瘿螨</data>
+  <data key="d2">引起荔枝毛毡病，严重影响新梢和花穗发育</data>
+  <data key="d6">一年发生多代，春季和夏秋梢期随风和苗木传播</data>
+  <data key="d7">在叶背刺吸并刺激表皮产生灰白色至褐色天鹅绒状毛毡，叶片卷缩变硬</data>
+</node>
+<node id="介壳虫">
+  <data key="d0">Pest</data>
+  <data key="d1">蚧壳虫,褐圆蚧,吹绵蚧</data>
+  <data key="d2">刺吸枝干、叶片、果面汁液并诱发煤烟病</data>
+  <data key="d6">一年发生3-4代</data>
+  <data key="d7">固定在枝干、叶背或果蒂吸食，分泌蜜露诱发煤烟病，1龄若虫孵出盛期防治最佳</data>
+</node>
+<node id="天牛">
+  <data key="d0">Pest</data>
+  <data key="d1">龟背天牛,星天牛</data>
+  <data key="d2">蛀干害虫，幼虫在树干皮层和木质部蛀食隧道</data>
+  <data key="d6">1-2年发生1代</data>
+  <data key="d7">树干出现蛀孔并排出木屑虫粪，导致树势衰弱甚至整株枯死</data>
+</node>
+<node id="白蚁">
+  <data key="d0">Pest</data>
+  <data key="d1">荔枝白蚁</data>
+  <data key="d2">危害荔枝根部和树干皮层</data>
+  <data key="d6">群体长期营巢</data>
+  <data key="d7">在树干表皮修筑泥路（蚁路），啃食树皮和根系</data>
 </node>
 <node id="秋梢萌动">
   <data key="d0">Phenology</data>
   <data key="d8">立秋</data>
   <data key="d9">7-9月</data>
-  <data key="d10">秋梢抽发生长，培养结果母枝</data>
+  <data key="d10">采果后修剪施肥，培养2-3次健壮秋梢作结果母枝，重点防蒂蛀虫和尺蠖</data>
 </node>
 <node id="秋梢老熟">
   <data key="d0">Phenology</data>
   <data key="d8">秋分</data>
   <data key="d9">9-11月</data>
-  <data key="d10">秋梢停止生长，积累养分</data>
+  <data key="d10">末次秋梢停止生长转绿老熟，积累碳氮比，适度控梢控冬梢</data>
 </node>
 <node id="花芽分化">
   <data key="d0">Phenology</data>
   <data key="d8">立冬</data>
   <data key="d9">11-1月</data>
-  <data key="d10">花芽生理分化和形态分化</data>
-</node>
-<node id="花穗生长期">
-  <data key="d0">Phenology</data>
-  <data key="d8">雨水</data>
-  <data key="d9">2-3月</data>
-  <data key="d10">花穗抽生和发育</data>
-</node>
-<node id="开花期">
-  <data key="d0">Phenology</data>
-  <data key="d8">春分</data>
-  <data key="d9">3-4月</data>
-  <data key="d10">雌花开放、授粉受精、坐果</data>
-</node>
-<node id="幼果期">
-  <data key="d0">Phenology</data>
-  <data key="d8">清明</data>
-  <data key="d9">4-5月</data>
-  <data key="d10">果实细胞分裂和膨大初期</data>
-</node>
-<node id="果实膨大期">
-  <data key="d0">Phenology</data>
-  <data key="d8">小满</data>
-  <data key="d9">5-6月</data>
-  <data key="d10">果实快速膨大、种核发育</data>
-</node>
-<node id="成熟期">
-  <data key="d0">Phenology</data>
-  <data key="d8">夏至</data>
-  <data key="d9">6-7月</data>
-  <data key="d10">果实成熟、糖分积累、转色</data>
+  <data key="d10">低温干旱促进花芽生理与形态分化，控冬梢、必要时环割/控水</data>
 </node>
 <node id="休眠期">
   <data key="d0">Phenology</data>
   <data key="d8">冬至</data>
   <data key="d9">12-2月</data>
-  <data key="d10">树体相对休眠，养分回流</data>
+  <data key="d10">冬季清园修剪病虫枝、树干涂白，可喷石硫合剂或矿物油压低越冬虫源</data>
 </node>
-<node id="化学防治">
-  <data key="d0">Control</data>
-  <data key="d11">化学</data>
-  <data key="d2">使用化学农药防治病虫害</data>
+<node id="花穗生长期">
+  <data key="d0">Phenology</data>
+  <data key="d8">雨水</data>
+  <data key="d9">2-3月</data>
+  <data key="d10">花穗抽生发育，防治荔枝蝽越冬成虫、蓟马及花穗霜疫霉病</data>
 </node>
-<node id="生物防治">
-  <data key="d0">Control</data>
-  <data key="d11">生物</data>
-  <data key="d2">利用天敌、生物农药防治</data>
+<node id="开花期">
+  <data key="d0">Phenology</data>
+  <data key="d8">春分</data>
+  <data key="d9">3-4月</data>
+  <data key="d10">雌雄花开放、放蜂/人工摇花辅助授粉，严格保护蜜蜂，花期禁用对蜂高毒药剂</data>
 </node>
-<node id="农业防治">
-  <data key="d0">Control</data>
-  <data key="d11">农业</data>
-  <data key="d2">通过栽培管理措施防治</data>
+<node id="幼果期">
+  <data key="d0">Phenology</data>
+  <data key="d8">清明</data>
+  <data key="d9">4-5月</data>
+  <data key="d10">保果防生理落果，重点防治第2-3代蒂蛀虫、荔枝蝽若虫、炭疽病和初侵染霜疫霉病</data>
 </node>
-<node id="物理防治">
-  <data key="d0">Control</data>
-  <data key="d11">物理</data>
-  <data key="d2">利用物理手段（杀虫灯、粘虫板）防治</data>
+<node id="果实膨大期">
+  <data key="d0">Phenology</data>
+  <data key="d8">小满</data>
+  <data key="d9">5-6月</data>
+  <data key="d10">果实迅速膨大与壮果防裂（补钙/硼、均衡供水），重点防蒂蛀虫和霜疫霉病</data>
 </node>
-<node id="修剪清园">
-  <data key="d0">Control</data>
-  <data key="d11">农业</data>
-  <data key="d2">修剪病虫枝、清理落叶落果</data>
+<node id="成熟期">
+  <data key="d0">Phenology</data>
+  <data key="d8">夏至</data>
+  <data key="d9">6-7月</data>
+  <data key="d10">果实转色糖分积累与采收期，严格执行农药安全间隔期（采前7-15天停止非安全药剂）</data>
 </node>
-<node id="水肥管理">
-  <data key="d0">Control</data>
-  <data key="d11">农业</data>
-  <data key="d2">科学施肥灌溉增强树势</data>
+<node id="缺氮">
+  <data key="d0">Deficiency</data>
+  <data key="d5">老叶先均匀发黄并早落，新梢细弱、叶片小而淡绿</data>
+  <data key="d11">采果后及抽梢期追施尿素或腐熟有机氮肥，叶面喷施0.3%-0.5%尿素</data>
 </node>
-<node id="套袋保护">
-  <data key="d0">Control</data>
-  <data key="d11">物理</data>
-  <data key="d2">果实套袋防止虫害</data>
+<node id="缺钾">
+  <data key="d0">Deficiency</data>
+  <data key="d5">老叶叶尖和叶缘焦枯坏死，果实偏小、着色差且易裂果</data>
+  <data key="d11">膨大期增施硫酸钾或磷酸二氢钾，叶面喷施0.2%-0.3%磷酸二氢钾</data>
+</node>
+<node id="缺镁">
+  <data key="d0">Deficiency</data>
+  <data key="d5">老叶叶脉保持绿色而脉间呈鱼骨状黄化</data>
+  <data key="d11">结合改土施用钙镁磷肥或硫酸镁，叶面喷施0.5%-1.0%硫酸镁</data>
+</node>
+<node id="缺钙">
+  <data key="d0">Deficiency</data>
+  <data key="d5">新叶畸形卷曲、果实发育期及成熟前易发生裂果</data>
+  <data key="d11">幼果至膨大期保持土壤水分均衡，叶面喷施螯合钙或0.3%硝酸钙</data>
+</node>
+<node id="缺硼">
+  <data key="d0">Deficiency</data>
+  <data key="d5">花而不实、落花落果严重、果肉褐变或木栓化</data>
+  <data key="d11">花穗期至初花期叶面喷施0.1%-0.2%硼砂或流体硼</data>
+</node>
+<node id="缺铁">
+  <data key="d0">Deficiency</data>
+  <data key="d5">新梢幼叶叶脉间失绿黄白，严重时整叶发白</data>
+  <data key="d11">碱性或积水园注意排水改土，叶面喷施0.1%-0.2%螯合铁或硫酸亚铁</data>
+</node>
+<node id="缺锌">
+  <data key="d0">Deficiency</data>
+  <data key="d5">新梢节间短、叶片狭小呈簇生小叶病</data>
+  <data key="d11">抽梢期叶面喷施0.1%-0.2%硫酸锌（注意配合中性调节）</data>
 </node>
 <node id="波尔多液">
   <data key="d0">Chemical</data>
-  <data key="d11">杀菌剂</data>
-  <data key="d2">防治霜疫霉病、炭疽病</data>
-  <data key="d12">1:1:200倍液</data>
-  <data key="d13">现配现用，避免与酸性农药混用</data>
+  <data key="d12">保护性杀菌剂</data>
+  <data key="d2">预防霜疫霉病、炭疽病及枝干苔藓地衣</data>
+  <data key="d13">0.5:1:100或1:1:200倍液</data>
+  <data key="d14">15</data>
+  <data key="d15">False</data>
+  <data key="d16">True</data>
+  <data key="d17">强碱性铜制剂，现配现用，禁止与酸性/有机磷/代森锰锌混用；桂味、糯米糍等铜敏感品种易药害</data>
 </node>
-<node id="多菌灵">
+<node id="石硫合剂">
   <data key="d0">Chemical</data>
-  <data key="d11">杀菌剂</data>
-  <data key="d2">广谱杀菌剂，防治炭疽病</data>
-  <data key="d12">50%可湿性粉剂1000倍液</data>
-  <data key="d13">安全间隔期15天</data>
-</node>
-<node id="甲基托布津">
-  <data key="d0">Chemical</data>
-  <data key="d11">杀菌剂</data>
-  <data key="d2">防治炭疽病、酸腐病</data>
-  <data key="d12">70%可湿性粉剂800倍液</data>
-  <data key="d13">安全间隔期14天</data>
+  <data key="d12">矿物源杀菌杀螨剂</data>
+  <data key="d2">休眠期冬季清园杀灭越冬病菌、介壳虫和螨类</data>
+  <data key="d13">3-5波美度</data>
+  <data key="d14">15</data>
+  <data key="d15">False</data>
+  <data key="d16">True</data>
+  <data key="d17">仅限冬季休眠期使用，高温期及嫩梢花果期禁用以免灼伤；强碱性不可与酸性农药混用</data>
 </node>
 <node id="代森锰锌">
   <data key="d0">Chemical</data>
-  <data key="d11">杀菌剂</data>
+  <data key="d12">保护性杀菌剂</data>
+  <data key="d2">预防荔枝霜疫霉病和炭疽病</data>
+  <data key="d13">80%可湿性粉剂600-800倍液</data>
+  <data key="d14">15</data>
+  <data key="d15">True</data>
+  <data key="d16">False</data>
+  <data key="d17">安全间隔期15天，采前15天停用，不可与波尔多液等碱性药剂混用</data>
+</node>
+<node id="甲霜灵·锰锌">
+  <data key="d0">Chemical</data>
+  <data key="d12">内吸+保护杀菌剂</data>
   <data key="d2">防治霜疫霉病</data>
-  <data key="d12">80%可湿性粉剂600倍液</data>
-  <data key="d13">安全间隔期15天</data>
+  <data key="d13">58%可湿性粉剂500-600倍液</data>
+  <data key="d14">14</data>
+  <data key="d15">True</data>
+  <data key="d16">False</data>
+  <data key="d17">安全间隔期14天，每季最多使用3次</data>
+</node>
+<node id="精甲霜灵·锰锌">
+  <data key="d0">Chemical</data>
+  <data key="d12">杀菌剂</data>
+  <data key="d2">幼果期至膨大期防治霜疫霉病</data>
+  <data key="d13">68%水分散粒剂800倍液</data>
+  <data key="d14">14</data>
+  <data key="d15">True</data>
+  <data key="d16">False</data>
+  <data key="d17">安全间隔期14天</data>
+</node>
+<node id="烯酰吗啉">
+  <data key="d0">Chemical</data>
+  <data key="d12">内吸治疗性杀菌剂</data>
+  <data key="d2">特效防治卵菌纲霜疫霉病</data>
+  <data key="d13">50%可湿性粉剂1500-2000倍液</data>
+  <data key="d14">7</data>
+  <data key="d15">False</data>
+  <data key="d16">False</data>
+  <data key="d17">安全间隔期7天，花期慎用以免药害</data>
+</node>
+<node id="吡唑醚菌酯">
+  <data key="d0">Chemical</data>
+  <data key="d12">甲氧基丙烯酸酯杀菌剂</data>
+  <data key="d2">兼治霜疫霉病、炭疽病和叶斑病，兼具保健作用</data>
+  <data key="d13">25%悬浮剂1500-2000倍液</data>
+  <data key="d14">7</data>
+  <data key="d15">True</data>
+  <data key="d16">False</data>
+  <data key="d17">安全间隔期7天，采前短间隔期适用</data>
+</node>
+<node id="嘧菌酯">
+  <data key="d0">Chemical</data>
+  <data key="d12">甲氧基丙烯酸酯杀菌剂</data>
+  <data key="d2">防治霜疫霉病、炭疽病</data>
+  <data key="d13">25%悬浮剂1500倍液</data>
+  <data key="d14">7</data>
+  <data key="d15">True</data>
+  <data key="d16">False</data>
+  <data key="d17">安全间隔期7天</data>
+</node>
+<node id="咪鲜胺">
+  <data key="d0">Chemical</data>
+  <data key="d12">广谱杀菌剂</data>
+  <data key="d2">防治炭疽病及采后保鲜防腐</data>
+  <data key="d13">45%乳油1000倍液</data>
+  <data key="d14">7</data>
+  <data key="d15">True</data>
+  <data key="d16">False</data>
+  <data key="d17">安全间隔期7天，采前7天以上可使用</data>
+</node>
+<node id="多菌灵">
+  <data key="d0">Chemical</data>
+  <data key="d12">苯并咪唑类杀菌剂</data>
+  <data key="d2">防治炭疽病、酸腐病</data>
+  <data key="d13">50%可湿性粉剂500-1000倍液</data>
+  <data key="d14">10</data>
+  <data key="d15">True</data>
+  <data key="d16">False</data>
+  <data key="d17">安全间隔期10-15天，避免与碱性药混用</data>
+</node>
+<node id="甲基托布津">
+  <data key="d0">Chemical</data>
+  <data key="d12">苯并咪唑类杀菌剂</data>
+  <data key="d2">防治炭疽病、酸腐病</data>
+  <data key="d13">70%可湿性粉剂800-1000倍液</data>
+  <data key="d14">14</data>
+  <data key="d15">True</data>
+  <data key="d16">False</data>
+  <data key="d17">安全间隔期14天</data>
+</node>
+<node id="苯醚甲环唑">
+  <data key="d0">Chemical</data>
+  <data key="d12">三唑类杀菌剂</data>
+  <data key="d2">防治炭疽病、叶斑病</data>
+  <data key="d13">10%水分散粒剂1000-1500倍液</data>
+  <data key="d14">10</data>
+  <data key="d15">True</data>
+  <data key="d16">False</data>
+  <data key="d17">安全间隔期10天</data>
+</node>
+<node id="氯虫苯甲酰胺">
+  <data key="d0">Chemical</data>
+  <data key="d12">双酰胺类低毒杀虫剂</data>
+  <data key="d2">高效防治蒂蛀虫、卷叶蛾等鳞翅目害虫</data>
+  <data key="d13">200g/L悬浮剂3000倍液</data>
+  <data key="d14">7</data>
+  <data key="d15">False</data>
+  <data key="d16">False</data>
+  <data key="d17">安全间隔期7天，果树禁用毒死蜱后的核心替代药剂</data>
+</node>
+<node id="高效氯氟氰菊酯">
+  <data key="d0">Chemical</data>
+  <data key="d12">拟除虫菊酯杀虫剂</data>
+  <data key="d2">防治蒂蛀虫、荔枝蝽象</data>
+  <data key="d13">2.5%乳油2500-3000倍液</data>
+  <data key="d14">7</data>
+  <data key="d15">False</data>
+  <data key="d16">False</data>
+  <data key="d17">安全间隔期7天；对蜜蜂高毒，花期禁用</data>
 </node>
 <node id="氯氰菊酯">
   <data key="d0">Chemical</data>
-  <data key="d11">杀虫剂</data>
-  <data key="d2">防治蒂蛀虫</data>
-  <data key="d12">10%乳油2000倍液</data>
-  <data key="d13">安全间隔期21天</data>
+  <data key="d12">拟除虫菊酯杀虫剂</data>
+  <data key="d2">防治蒂蛀虫、卷叶蛾</data>
+  <data key="d13">10%乳油2000倍液</data>
+  <data key="d14">14</data>
+  <data key="d15">False</data>
+  <data key="d16">False</data>
+  <data key="d17">安全间隔期14-21天，近采收期慎用，花期禁用</data>
+</node>
+<node id="溴氰菊酯">
+  <data key="d0">Chemical</data>
+  <data key="d12">拟除虫菊酯杀虫剂</data>
+  <data key="d2">花前防治荔枝蝽象若虫与成虫</data>
+  <data key="d13">2.5%乳油3000倍液</data>
+  <data key="d14">14</data>
+  <data key="d15">False</data>
+  <data key="d16">False</data>
+  <data key="d17">开花前使用，花期严禁喷施；安全间隔期14天</data>
+</node>
+<node id="敌百虫">
+  <data key="d0">Chemical</data>
+  <data key="d12">有机磷杀虫剂</data>
+  <data key="d2">防治荔枝蝽象、卷叶蛾</data>
+  <data key="d13">90%晶体800-1000倍液</data>
+  <data key="d14">7</data>
+  <data key="d15">False</data>
+  <data key="d16">False</data>
+  <data key="d17">安全间隔期7天，禁止与碱性农药混用，花期禁用</data>
 </node>
 <node id="吡虫啉">
   <data key="d0">Chemical</data>
-  <data key="d11">杀虫剂</data>
-  <data key="d2">防治蓟马、蚜虫</data>
-  <data key="d12">10%可湿性粉剂2000倍液</data>
-  <data key="d13">安全间隔期14天</data>
+  <data key="d12">新烟碱类杀虫剂</data>
+  <data key="d2">防治蓟马、蚜虫、介壳虫</data>
+  <data key="d13">10%可湿性粉剂2000倍液</data>
+  <data key="d14">14</data>
+  <data key="d15">False</data>
+  <data key="d16">False</data>
+  <data key="d17">安全间隔期14天，盛花期禁用以保护蜜蜂</data>
 </node>
 <node id="阿维菌素">
   <data key="d0">Chemical</data>
-  <data key="d11">杀虫剂</data>
-  <data key="d2">防治红蜘蛛、潜叶蛾</data>
-  <data key="d12">1.8%乳油3000倍液</data>
-  <data key="d13">安全间隔期21天</data>
+  <data key="d12">生物源杀虫杀螨剂</data>
+  <data key="d2">防治红蜘蛛、瘿螨、蒂蛀虫及潜叶蛾</data>
+  <data key="d13">1.8%乳油2000-3000倍液</data>
+  <data key="d14">14</data>
+  <data key="d15">False</data>
+  <data key="d16">False</data>
+  <data key="d17">安全间隔期14-21天，对蜜蜂有毒，花期禁用</data>
+</node>
+<node id="乙基多杀菌素">
+  <data key="d0">Chemical</data>
+  <data key="d12">生物源杀虫剂</data>
+  <data key="d2">防治蓟马及部分鳞翅目害虫，对蜜蜂相对安全</data>
+  <data key="d13">60g/L悬浮剂1500倍液</data>
+  <data key="d14">7</data>
+  <data key="d15">True</data>
+  <data key="d16">False</data>
+  <data key="d17">安全间隔期7天，花期虫害应急优先级较高（仍建议花前预防）</data>
+</node>
+<node id="噻嗪酮">
+  <data key="d0">Chemical</data>
+  <data key="d12">昆虫生长调节剂</data>
+  <data key="d2">防治介壳虫低龄若虫</data>
+  <data key="d13">25%可湿性粉剂1500倍液</data>
+  <data key="d14">14</data>
+  <data key="d15">False</data>
+  <data key="d16">False</data>
+  <data key="d17">安全间隔期14天</data>
 </node>
 <node id="桂味">
   <data key="d0">Variety</data>
-  <data key="d14">果肉清甜有桂花香，品质极佳，6月下旬至7月上旬成熟</data>
+  <data key="d18">中晚熟优质品种，果肉爽脆清甜带桂花香，6月下旬至7月上旬成熟；对铜制剂(波尔多液)敏感</data>
 </node>
 <node id="糯米糍">
   <data key="d0">Variety</data>
-  <data key="d14">果肉厚、味甜、核小，6月下旬至7月上旬成熟，易裂果</data>
+  <data key="d18">中晚熟品种，果肉厚核小极甜，6月下旬至7月上旬成熟；易裂果，高感霜疫霉病，对铜制剂敏感</data>
 </node>
 <node id="妃子笑">
   <data key="d0">Variety</data>
-  <data key="d14">果大、色艳、味甜，5月下旬至6月上旬成熟，早熟优质</data>
+  <data key="d18">早中熟品种，5月下旬至6月上旬成熟，果大色艳，成花容易但需疏花保果</data>
 </node>
 <node id="白糖罂">
   <data key="d0">Variety</data>
-  <data key="d14">果肉爽脆清甜，5月中下旬成熟，早熟品种</data>
+  <data key="d18">早熟品种，5月中下旬成熟，果肉爽脆清甜</data>
 </node>
 <node id="黑叶">
   <data key="d0">Variety</data>
-  <data key="d14">果肉蜡白色、味甜带香，6月中旬成熟，中熟品种</data>
+  <data key="d18">中熟品种，6月中旬成熟，对霜疫霉病抗性较强</data>
+</node>
+<node id="怀枝">
+  <data key="d0">Variety</data>
+  <data key="d18">迟熟抗逆品种，7月上中旬成熟，树势强适应性广</data>
+</node>
+<node id="仙进奉">
+  <data key="d0">Variety</data>
+  <data key="d18">特晚熟优质品种，7月上中旬成熟，耐贮藏裂果少</data>
 </node>
 <node id="增城挂绿">
   <data key="d0">Variety</data>
-  <data key="d14">果皮暗红带绿线，果肉爽脆清甜，品质极优，珍稀品种</data>
+  <data key="d18">珍稀晚熟名优品种，果皮暗红带绿线</data>
 </node>
+<node id="化学防治">
+  <data key="d0">Control</data>
+  <data key="d12">化学</data>
+  <data key="d2">依据防治指标与安全间隔期轮换使用低毒低残留药剂</data>
+</node>
+<node id="生物防治">
+  <data key="d0">Control</data>
+  <data key="d12">生物</data>
+  <data key="d2">释放平腹小蜂防治荔枝蝽，使用生物源农药</data>
+</node>
+<node id="农业防治">
+  <data key="d0">Control</data>
+  <data key="d12">农业</data>
+  <data key="d2">合理修剪通风透光、冬季清园清除落花落果、树盘覆黑色地膜阻断初侵染</data>
+</node>
+<node id="物理防治">
+  <data key="d0">Control</data>
+  <data key="d12">物理</data>
+  <data key="d2">黑光灯/频振杀虫灯、性信息素诱捕、果实套袋防蒂蛀虫</data>
+</node>
+<node id="覆地膜隔离">
+  <data key="d0">Control</data>
+  <data key="d12">农业</data>
+  <data key="d2">树盘覆黑地膜阻断越冬卵孢子飞溅传播，落花果霜疫霉感病率降63.8%-100%</data>
+</node>
+<node id="平腹小蜂释放">
+  <data key="d0">Control</data>
+  <data key="d12">生物</data>
+  <data key="d2">荔枝蝽产卵初期释放平腹小蜂寄生虫卵</data>
+</node>
+<node id="连续阴雨湿度&gt;85%与落花果越冬卵孢子">
+  <data key="d0">Concept</data>
+</node>
+<node id="果实褐色水渍斑并长白色霜状霉层">
+  <data key="d0">Concept</data>
+</node>
+<node id="高温高湿25-32°C与风雨伤口">
+  <data key="d0">Concept</data>
+</node>
+<node id="果面褐色凹陷斑及粉红黏孢子团">
+  <data key="d0">Concept</data>
+</node>
+<node id="蒂蛀虫虫孔与裂果伤口感染">
+  <data key="d0">Concept</data>
+</node>
+<node id="果肉软腐流出酸臭汁液">
+  <data key="d0">Concept</data>
+</node>
+<node id="花期低温阴雨高湿">
+  <data key="d0">Concept</data>
+</node>
+<node id="花穗褐变腐烂长灰色霉层">
+  <data key="d0">Concept</data>
+</node>
+<node id="叶面果面覆黑色煤灰层可抹去">
+  <data key="d0">Concept</data>
+</node>
+<node id="蛀食果蒂落果且果蒂有虫粪">
+  <data key="d0">Concept</data>
+</node>
+<node id="刺吸花穗幼果分泌臭液致落花落果">
+  <data key="d0">Concept</data>
+</node>
+<node id="嫩叶卷曲皱缩与花穗受害">
+  <data key="d0">Concept</data>
+</node>
+<node id="叶背灰白绒毛毛毡病叶片变硬">
+  <data key="d0">Concept</data>
+</node>
+<node id="毒死蜱">
+  <data key="d0">Concept</data>
+</node>
+<edge source="霜疫霉病" target="花穗生长期">
+  <data key="d19">SUSCEPTIBLE_PERIOD</data>
+</edge>
+<edge source="霜疫霉病" target="幼果期">
+  <data key="d19">SUSCEPTIBLE_PERIOD</data>
+</edge>
 <edge source="霜疫霉病" target="果实膨大期">
-  <data key="d15">SUSCEPTIBLE_PERIOD</data>
+  <data key="d19">SUSCEPTIBLE_PERIOD</data>
 </edge>
 <edge source="霜疫霉病" target="成熟期">
-  <data key="d15">SUSCEPTIBLE_PERIOD</data>
+  <data key="d19">SUSCEPTIBLE_PERIOD</data>
 </edge>
-<edge source="霜疫霉病" target="化学防治">
-  <data key="d15">TREATED_BY</data>
+<edge source="霜疫霉病" target="连续阴雨湿度&gt;85%与落花果越冬卵孢子">
+  <data key="d19">CAUSED_BY</data>
+</edge>
+<edge source="霜疫霉病" target="果实褐色水渍斑并长白色霜状霉层">
+  <data key="d19">HAS_SYMPTOM</data>
+</edge>
+<edge source="霜疫霉病" target="吡唑醚菌酯">
+  <data key="d19">USE_CHEMICAL</data>
+</edge>
+<edge source="霜疫霉病" target="精甲霜灵·锰锌">
+  <data key="d19">USE_CHEMICAL</data>
 </edge>
 <edge source="霜疫霉病" target="代森锰锌">
-  <data key="d15">USE_CHEMICAL</data>
+  <data key="d19">USE_CHEMICAL</data>
 </edge>
-<edge source="霜疫霉病" target="波尔多液">
-  <data key="d15">USE_CHEMICAL</data>
+<edge source="霜疫霉病" target="烯酰吗啉">
+  <data key="d19">USE_CHEMICAL</data>
+</edge>
+<edge source="霜疫霉病" target="嘧菌酯">
+  <data key="d19">USE_CHEMICAL</data>
+</edge>
+<edge source="霜疫霉病" target="覆地膜隔离">
+  <data key="d19">TREATED_BY</data>
+</edge>
+<edge source="霜疫霉病" target="农业防治">
+  <data key="d19">TREATED_BY</data>
 </edge>
 <edge source="霜疫霉病" target="糯米糍">
-  <data key="d15">AFFECT_VARIETY</data>
+  <data key="d19">AFFECT_VARIETY</data>
+</edge>
+<edge source="霜疫霉病" target="桂味">
+  <data key="d19">AFFECT_VARIETY</data>
 </edge>
 <edge source="炭疽病" target="幼果期">
-  <data key="d15">SUSCEPTIBLE_PERIOD</data>
+  <data key="d19">SUSCEPTIBLE_PERIOD</data>
+</edge>
+<edge source="炭疽病" target="果实膨大期">
+  <data key="d19">SUSCEPTIBLE_PERIOD</data>
 </edge>
 <edge source="炭疽病" target="成熟期">
-  <data key="d15">SUSCEPTIBLE_PERIOD</data>
+  <data key="d19">SUSCEPTIBLE_PERIOD</data>
 </edge>
-<edge source="炭疽病" target="化学防治">
-  <data key="d15">TREATED_BY</data>
+<edge source="炭疽病" target="高温高湿25-32°C与风雨伤口">
+  <data key="d19">CAUSED_BY</data>
+</edge>
+<edge source="炭疽病" target="果面褐色凹陷斑及粉红黏孢子团">
+  <data key="d19">HAS_SYMPTOM</data>
+</edge>
+<edge source="炭疽病" target="咪鲜胺">
+  <data key="d19">USE_CHEMICAL</data>
+</edge>
+<edge source="炭疽病" target="吡唑醚菌酯">
+  <data key="d19">USE_CHEMICAL</data>
+</edge>
+<edge source="炭疽病" target="苯醚甲环唑">
+  <data key="d19">USE_CHEMICAL</data>
 </edge>
 <edge source="炭疽病" target="多菌灵">
-  <data key="d15">USE_CHEMICAL</data>
+  <data key="d19">USE_CHEMICAL</data>
 </edge>
 <edge source="炭疽病" target="甲基托布津">
-  <data key="d15">USE_CHEMICAL</data>
+  <data key="d19">USE_CHEMICAL</data>
 </edge>
 <edge source="酸腐病" target="成熟期">
-  <data key="d15">SUSCEPTIBLE_PERIOD</data>
+  <data key="d19">SUSCEPTIBLE_PERIOD</data>
+</edge>
+<edge source="酸腐病" target="蒂蛀虫虫孔与裂果伤口感染">
+  <data key="d19">CAUSED_BY</data>
+</edge>
+<edge source="酸腐病" target="果肉软腐流出酸臭汁液">
+  <data key="d19">HAS_SYMPTOM</data>
+</edge>
+<edge source="酸腐病" target="咪鲜胺">
+  <data key="d19">USE_CHEMICAL</data>
 </edge>
 <edge source="酸腐病" target="甲基托布津">
-  <data key="d15">USE_CHEMICAL</data>
+  <data key="d19">USE_CHEMICAL</data>
+</edge>
+<edge source="煤烟病" target="介壳虫">
+  <data key="d19">CAUSED_BY</data>
+</edge>
+<edge source="煤烟病" target="荔枝蝽">
+  <data key="d19">CAUSED_BY</data>
+</edge>
+<edge source="煤烟病" target="叶面果面覆黑色煤灰层可抹去">
+  <data key="d19">HAS_SYMPTOM</data>
+</edge>
+<edge source="灰霉病" target="开花期">
+  <data key="d19">SUSCEPTIBLE_PERIOD</data>
+</edge>
+<edge source="灰霉病" target="花期低温阴雨高湿">
+  <data key="d19">CAUSED_BY</data>
+</edge>
+<edge source="灰霉病" target="花穗褐变腐烂长灰色霉层">
+  <data key="d19">HAS_SYMPTOM</data>
+</edge>
+<edge source="蒂蛀虫" target="幼果期">
+  <data key="d19">ACTIVE_IN</data>
 </edge>
 <edge source="蒂蛀虫" target="果实膨大期">
-  <data key="d15">ACTIVE_IN</data>
+  <data key="d19">ACTIVE_IN</data>
 </edge>
 <edge source="蒂蛀虫" target="成熟期">
-  <data key="d15">ACTIVE_IN</data>
+  <data key="d19">ACTIVE_IN</data>
 </edge>
-<edge source="蒂蛀虫" target="化学防治">
-  <data key="d15">TREATED_BY</data>
+<edge source="蒂蛀虫" target="秋梢萌动">
+  <data key="d19">ACTIVE_IN</data>
+</edge>
+<edge source="蒂蛀虫" target="蛀食果蒂落果且果蒂有虫粪">
+  <data key="d19">HAS_SYMPTOM</data>
+</edge>
+<edge source="蒂蛀虫" target="氯虫苯甲酰胺">
+  <data key="d19">USE_CHEMICAL</data>
+</edge>
+<edge source="蒂蛀虫" target="高效氯氟氰菊酯">
+  <data key="d19">USE_CHEMICAL</data>
 </edge>
 <edge source="蒂蛀虫" target="氯氰菊酯">
-  <data key="d15">USE_CHEMICAL</data>
+  <data key="d19">USE_CHEMICAL</data>
+</edge>
+<edge source="蒂蛀虫" target="阿维菌素">
+  <data key="d19">USE_CHEMICAL</data>
 </edge>
 <edge source="蒂蛀虫" target="物理防治">
-  <data key="d15">TREATED_BY</data>
+  <data key="d19">TREATED_BY</data>
 </edge>
-<edge source="蒂蛀虫" target="套袋保护">
-  <data key="d15">TREATED_BY</data>
+<edge source="荔枝蝽" target="花穗生长期">
+  <data key="d19">ACTIVE_IN</data>
 </edge>
 <edge source="荔枝蝽" target="开花期">
-  <data key="d15">ACTIVE_IN</data>
+  <data key="d19">ACTIVE_IN</data>
 </edge>
 <edge source="荔枝蝽" target="幼果期">
-  <data key="d15">ACTIVE_IN</data>
+  <data key="d19">ACTIVE_IN</data>
 </edge>
-<edge source="荔枝蝽" target="化学防治">
-  <data key="d15">TREATED_BY</data>
+<edge source="荔枝蝽" target="刺吸花穗幼果分泌臭液致落花落果">
+  <data key="d19">HAS_SYMPTOM</data>
 </edge>
-<edge source="桂味" target="成熟期">
-  <data key="d15">RELATED_TO</data>
+<edge source="荔枝蝽" target="敌百虫">
+  <data key="d19">USE_CHEMICAL</data>
 </edge>
-<edge source="糯米糍" target="霜疫霉病">
-  <data key="d15">RELATED_TO</data>
+<edge source="荔枝蝽" target="溴氰菊酯">
+  <data key="d19">USE_CHEMICAL</data>
 </edge>
-<edge source="妃子笑" target="开花期">
-  <data key="d15">RELATED_TO</data>
+<edge source="荔枝蝽" target="高效氯氟氰菊酯">
+  <data key="d19">USE_CHEMICAL</data>
+</edge>
+<edge source="荔枝蝽" target="平腹小蜂释放">
+  <data key="d19">TREATED_BY</data>
+</edge>
+<edge source="荔枝蝽" target="生物防治">
+  <data key="d19">TREATED_BY</data>
+</edge>
+<edge source="卷叶蛾" target="幼果期">
+  <data key="d19">ACTIVE_IN</data>
+</edge>
+<edge source="卷叶蛾" target="秋梢萌动">
+  <data key="d19">ACTIVE_IN</data>
+</edge>
+<edge source="卷叶蛾" target="氯虫苯甲酰胺">
+  <data key="d19">USE_CHEMICAL</data>
+</edge>
+<edge source="卷叶蛾" target="敌百虫">
+  <data key="d19">USE_CHEMICAL</data>
+</edge>
+<edge source="蓟马" target="花穗生长期">
+  <data key="d19">ACTIVE_IN</data>
+</edge>
+<edge source="蓟马" target="秋梢萌动">
+  <data key="d19">ACTIVE_IN</data>
+</edge>
+<edge source="蓟马" target="嫩叶卷曲皱缩与花穗受害">
+  <data key="d19">HAS_SYMPTOM</data>
+</edge>
+<edge source="蓟马" target="乙基多杀菌素">
+  <data key="d19">USE_CHEMICAL</data>
+</edge>
+<edge source="蓟马" target="吡虫啉">
+  <data key="d19">USE_CHEMICAL</data>
+</edge>
+<edge source="红蜘蛛" target="秋梢老熟">
+  <data key="d19">ACTIVE_IN</data>
+</edge>
+<edge source="红蜘蛛" target="花芽分化">
+  <data key="d19">ACTIVE_IN</data>
+</edge>
+<edge source="红蜘蛛" target="阿维菌素">
+  <data key="d19">USE_CHEMICAL</data>
+</edge>
+<edge source="瘿螨" target="秋梢萌动">
+  <data key="d19">ACTIVE_IN</data>
+</edge>
+<edge source="瘿螨" target="花穗生长期">
+  <data key="d19">ACTIVE_IN</data>
+</edge>
+<edge source="瘿螨" target="叶背灰白绒毛毛毡病叶片变硬">
+  <data key="d19">HAS_SYMPTOM</data>
+</edge>
+<edge source="瘿螨" target="阿维菌素">
+  <data key="d19">USE_CHEMICAL</data>
+</edge>
+<edge source="介壳虫" target="休眠期">
+  <data key="d19">ACTIVE_IN</data>
+</edge>
+<edge source="介壳虫" target="果实膨大期">
+  <data key="d19">ACTIVE_IN</data>
+</edge>
+<edge source="介壳虫" target="噻嗪酮">
+  <data key="d19">USE_CHEMICAL</data>
+</edge>
+<edge source="介壳虫" target="石硫合剂">
+  <data key="d19">USE_CHEMICAL</data>
+</edge>
+<edge source="缺钾" target="果实膨大期">
+  <data key="d19">RELATED_TO</data>
+</edge>
+<edge source="缺钙" target="果实膨大期">
+  <data key="d19">RELATED_TO</data>
+</edge>
+<edge source="缺硼" target="开花期">
+  <data key="d19">RELATED_TO</data>
+</edge>
+<edge source="波尔多液" target="桂味">
+  <data key="d19">PHYTOTOXIC_TO</data>
+</edge>
+<edge source="波尔多液" target="糯米糍">
+  <data key="d19">PHYTOTOXIC_TO</data>
+</edge>
+<edge source="波尔多液" target="代森锰锌">
+  <data key="d19">INCOMPATIBLE_WITH</data>
+</edge>
+<edge source="石硫合剂" target="多菌灵">
+  <data key="d19">INCOMPATIBLE_WITH</data>
+</edge>
+<edge source="糯米糍" target="缺钙">
+  <data key="d19">RELATED_TO</data>
+</edge>
+<edge source="糯米糍" target="果实膨大期">
+  <data key="d19">RELATED_TO</data>
+</edge>
+<edge source="毒死蜱" target="氯虫苯甲酰胺">
+  <data key="d19">ALTERNATIVE_TO</data>
 </edge>
 </graph></graphml>

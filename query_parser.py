@@ -24,6 +24,7 @@ class ParsedQuery:
     intent: str = "knowledge_qa"
     entities: list = field(default_factory=list)
     phenology: Optional[dict] = None
+    days_to_harvest: Optional[int] = None
     has_image: bool = False
     language: str = "zh"
 
@@ -59,6 +60,7 @@ def parse_query(
         intent=parsed.get("intent", "knowledge_qa"),
         entities=parsed.get("entities", []),
         phenology=parsed.get("phenology"),
+        days_to_harvest=parsed.get("days_to_harvest"),
         has_image=has_image,
         language=parsed.get("language", "zh"),
     )

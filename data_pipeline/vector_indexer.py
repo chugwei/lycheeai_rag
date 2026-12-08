@@ -14,7 +14,7 @@ from loguru import logger
 from sentence_transformers import SentenceTransformer
 
 from config.settings import get_config
-from utils.device import get_device
+from utils.device import get_device, load_sentence_transformer_with_fallback
 from .models import Chunk
 
 
@@ -46,18 +46,16 @@ class VectorIndexer:
             logger.info(f"加载 Embedding 模型: {self.model_name} (device={_device})")
             t0 = time.time()
             try:
-                self._model = SentenceTransformer(
-                    self.model_name, cache_folder=str(self.cache_dir), device=_device,
-                    local_files_only=True,
+                self._model = load_sentence_transformer_with_fallback(
+                    self.model_name, cache_dir=str(self.cache_dir), device=_device
                 )
             except Exception as exc:
                 if self.fallback_model == self.model_name:
                     raise
                 logger.warning(f"主 Embedding 模型不可用，切换灾备模型 {self.fallback_model}: {exc}")
                 self.active_model_name = self.fallback_model
-                self._model = SentenceTransformer(
-                    self.fallback_model, cache_folder=str(self.cache_dir), device=_device,
-                    local_files_only=True,
+                self._model = load_sentence_transformer_with_fallback(
+                    self.fallback_model, cache_dir=str(self.cache_dir), device=_device
                 )
             logger.info(f"Embedding 模型加载完成: {time.time()-t0:.1f}s")
         return self._model

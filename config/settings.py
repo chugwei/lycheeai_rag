@@ -106,7 +106,9 @@ class Config:
         path_keys = {"chroma_path", "index_path", "graphml_path",
                      "raw_data_dir", "kg_data_path", "indexes_dir",
                      "prompts_dir", "file", "cache_dir",
-                     "model_path", "models_dir"}
+                     "model_path", "models_dir", "onnx_dir",
+                     "finetuned_model_path", "safety_rules_path",
+                     "staging_path"}
         for key, value in config.items():
             if key in path_keys and isinstance(value, str) and value.startswith("."):
                 config[key] = str((base_dir / value).resolve())

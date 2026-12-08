@@ -12,7 +12,8 @@ class QueryRequest(BaseModel):
     phenology_date: Optional[str] = Field(None, description="物候期日期 YYYY-MM-DD",
                                           examples=["2025-06-15"])
     use_query_expansion: bool = Field(False, description="是否启用查询扩展")
-    image_api_type: Optional[str] = Field("guoshi", description="图像识别API类型")
+    image_api_type: Optional[str] = Field("auto", description="图像识别API类型（auto为智能路由）")
+    mode: str = Field("auto", description="执行模式: auto | fast_rag | agent_loop")
 
 
 class SourceItem(BaseModel):
@@ -20,6 +21,7 @@ class SourceItem(BaseModel):
     ref_id: int
     source: str
     text_preview: str
+    chunk_id: Optional[str] = None
     retrieval_paths: List[str] = []
     rerank_score: float = 0.0
 
@@ -36,6 +38,15 @@ class QueryResponse(BaseModel):
     image_analysis: Optional[dict] = None
     latency: float
     stage_timings: dict = {}
+    rewritten_query: Optional[str] = None
+    crag_action: str = "correct"
+    verification: Optional[dict] = None
+    tool_calls: List[dict] = []
+    cache_hit: bool = False
+    execution_mode: str = "fast_rag"
+    agent_trace: List[dict] = []
+    safety_revisions: int = 0
+    token_usage: Optional[dict] = None
 
 
 class ImageAnalysisRequest(BaseModel):

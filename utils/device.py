@@ -7,6 +7,7 @@
 也提供共享的 Embedding 模型单例，避免索引构建时重复加载模型。
 """
 import functools
+import os
 from typing import Optional
 
 from loguru import logger
@@ -15,6 +16,35 @@ from loguru import logger
 # 共享 Embedding 模型实例（避免 chunker 和 vector_indexer 重复加载）
 _shared_embedding_model = None
 _shared_embedding_model_name = None
+
+
+def load_sentence_transformer_with_fallback(
+    model_name: str,
+    cache_dir: Optional[str] = None,
+    device: Optional[str] = None,
+):
+    """Load SentenceTransformer from local cache first; download if online is allowed."""
+    from sentence_transformers import SentenceTransformer
+
+    target_device = device or get_device()
+    cache_str = str(cache_dir) if cache_dir else None
+    try:
+        return SentenceTransformer(
+            model_name,
+            cache_folder=cache_str,
+            device=target_device,
+            local_files_only=True,
+        )
+    except Exception as local_exc:
+        if os.environ.get("HF_HUB_OFFLINE") == "1":
+            raise local_exc
+        logger.info(f"本地缓存未命中，尝试下载模型: {model_name}")
+        return SentenceTransformer(
+            model_name,
+            cache_folder=cache_str,
+            device=target_device,
+            local_files_only=False,
+        )
 
 
 def get_shared_embedding_model(model_name: str = None, cache_dir: str = None):
@@ -27,13 +57,11 @@ def get_shared_embedding_model(model_name: str = None, cache_dir: str = None):
     if _shared_embedding_model is not None and _shared_embedding_model_name == model_name:
         return _shared_embedding_model
 
-    from sentence_transformers import SentenceTransformer
     _device = get_device()
-    _shared_embedding_model = SentenceTransformer(
+    _shared_embedding_model = load_sentence_transformer_with_fallback(
         model_name,
-        cache_folder=str(cache_dir) if cache_dir else None,
+        cache_dir=cache_dir,
         device=_device,
-        local_files_only=True,
     )
     _shared_embedding_model_name = model_name
     logger.info(f"共享 Embedding 模型已加载: {model_name} (device={_device})")

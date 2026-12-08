@@ -95,52 +95,67 @@ class DynamicWeightAdjuster:
     def adjust(intent: str,
                phenology_info: dict = None,
                language: str = "zh",
-               has_domain_terms: bool = False) -> Dict[str, float]:
+               has_domain_terms: bool = False,
+               active_paths: Optional[List[str]] = None) -> Dict[str, float]:
         """
-        根据意图、物候期、查询语言和领域术语动态调整权重
+        根据意图、物候期、查询语言和领域术语动态调整各活跃检索路径权重
+        """
+        if active_paths is None:
+            active_paths = ["vector", "bm25", "kg"]
 
-        Args:
-            intent: 查询意图
-            phenology_info: 物候期信息
-            language: 查询语言
-            has_domain_terms: 查询是否含领域专有名词（词典匹配）
-        """
-        weights = {"vector": 1.0, "kg": 1.0, "bm25": 0.8, "image": 1.0}
+        base = {"vector": 1.0, "kg": 1.1, "bm25": 0.85}
+        weights = {p: base.get(p, 1.0) for p in active_paths}
 
         # 按意图调整
         if intent == "pest_diagnosis":
-            weights["image"] = 1.3
-            weights["kg"] = 1.2
-        elif intent == "agronomy_advice":
-            weights["bm25"] = 1.2
-            weights["vector"] = 0.9
+            if "kg" in weights:
+                weights["kg"] *= 1.2
+            if "bm25" in weights:
+                weights["bm25"] *= 1.1
+        elif intent in ("agronomy_advice", "agronomy"):
+            if "bm25" in weights:
+                weights["bm25"] *= 1.25
+            if "vector" in weights:
+                weights["vector"] *= 0.95
         elif intent == "relation_reasoning":
-            weights["kg"] = 1.5
-            weights["vector"] = 0.8
+            if "kg" in weights:
+                weights["kg"] *= 1.5
+            if "vector" in weights:
+                weights["vector"] *= 0.85
         elif intent == "knowledge_qa":
-            weights["vector"] = 1.1
-            weights["bm25"] = 0.9
+            if "vector" in weights:
+                weights["vector"] *= 1.1
+            if "bm25" in weights:
+                weights["bm25"] *= 0.95
 
         # 按查询语言调整（英文/混合查询时 BM25 不可靠，依赖向量语义检索）
         if language in ("en", "mixed"):
-            weights["vector"] = weights.get("vector", 1.0) * 1.3
-            weights["bm25"] = weights.get("bm25", 0.8) * 0.5
+            if "vector" in weights:
+                weights["vector"] *= 1.3
+            if "bm25" in weights:
+                weights["bm25"] *= 0.5
 
         # 按物候期调整
         if phenology_info:
             stage_name = phenology_info.get("name", "")
-            if "花" in stage_name:
-                weights["kg"] += 0.2
-            if "果实" in stage_name:
+            if "花" in stage_name and "kg" in weights:
+                weights["kg"] += 0.15
+            if "果实" in stage_name and "vector" in weights:
                 weights["vector"] += 0.1
 
-        # 按领域术语调整：查询含专有名词时，BM25精确匹配更有优势
+        # 按领域术语调整：查询含专有名词时，BM25 与 KG 精确匹配更有优势
         if has_domain_terms:
-            weights["bm25"] *= 1.3
-            weights["vector"] *= 0.9
+            if "bm25" in weights:
+                weights["bm25"] *= 1.25
+            if "kg" in weights:
+                weights["kg"] *= 1.15
+            if "vector" in weights:
+                weights["vector"] *= 0.9
 
-        # 归一化
+        # 仅在活跃路径上归一化，保持均值 ~ 1.0
         total = sum(weights.values())
-        weights = {k: v / total * 4 for k, v in weights.items()}
+        if total > 0:
+            scale = len(weights) / total
+            weights = {k: round(v * scale, 4) for k, v in weights.items()}
 
         return weights

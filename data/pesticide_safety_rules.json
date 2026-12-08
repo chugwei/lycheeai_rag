@@ -1,0 +1,144 @@
+{
+  "version": "1.0",
+  "source_standards": [
+    "NY/T 393-2013 绿色食品 农药使用准则",
+    "GB 2763-2021 食品安全国家标准 食品中农药最大残留限量",
+    "荔枝农药安全使用技术规程.md",
+    "荔枝产品质量安全标准.md",
+    "荔枝花期管理与授粉技术.md"
+  ],
+  "prohibition_markers": [
+    "禁用", "禁止", "严禁", "不得使用", "不可使用", "不能用",
+    "限制使用", "停用", "已禁止", "不要使用", "切忌使用", "禁止在果树上使用",
+    "禁用农药", "替代", "勿用", "严禁在"
+  ],
+  "harvest_default_window_days": 7,
+  "banned_pesticides": {
+    "甲胺磷": {
+      "reason": "高毒、剧毒有机磷农药，国家明令在果树上禁用",
+      "alternatives": ["敌百虫", "高效氯氟氰菊酯", "氯虫苯甲酰胺"],
+      "standard_ref": "荔枝农药安全使用技术规程 2.3"
+    },
+    "六六六": {
+      "reason": "高残留、持久性有机氯污染物，国家明令禁用",
+      "alternatives": ["吡虫啉", "生物农药"],
+      "standard_ref": "荔枝农药安全使用技术规程 2.3"
+    },
+    "滴滴涕": {
+      "reason": "高残留有机氯污染物，国家明令禁用",
+      "alternatives": ["高效氯氟氰菊酯", "氯虫苯甲酰胺"],
+      "standard_ref": "荔枝产品质量安全标准 3"
+    },
+    "克百威": {
+      "reason": "高毒、高残留氨基甲酸酯类农药，果树禁用",
+      "alternatives": ["噻嗪酮", "氯虫苯甲酰胺"],
+      "standard_ref": "荔枝农药安全使用技术规程 2.3"
+    },
+    "呋喃丹": {
+      "reason": "克百威别名，高毒高残留农药，果树禁用",
+      "alternatives": ["噻嗪酮", "氯虫苯甲酰胺"],
+      "standard_ref": "荔枝产品质量安全标准 3"
+    },
+    "毒死蜱": {
+      "reason": "在果树及蔬菜等作物上禁止/严格限制使用",
+      "alternatives": ["氯虫苯甲酰胺", "阿维菌素", "高效氯氟氰菊酯"],
+      "standard_ref": "荔枝农药安全使用技术规程 2.3"
+    },
+    "三唑磷": {
+      "reason": "在果树上禁用",
+      "alternatives": ["阿维菌素", "氯虫苯甲酰胺"],
+      "standard_ref": "荔枝农药安全使用技术规程 2.3"
+    },
+    "氧乐果": {
+      "reason": "高毒有机磷杀虫剂，果树禁用",
+      "alternatives": ["吡虫啉", "乙基多杀菌素"],
+      "standard_ref": "荔枝农药安全使用技术规程 2.3"
+    },
+    "对硫磷": {
+      "reason": "高毒有机磷农药，国家明令禁用",
+      "alternatives": ["敌百虫", "高效氯氟氰菊酯"],
+      "standard_ref": "荔枝产品质量安全标准 3"
+    },
+    "甲基对硫磷": {
+      "reason": "高毒有机磷农药，国家明令禁用",
+      "alternatives": ["敌百虫", "高效氯氟氰菊酯"],
+      "standard_ref": "荔枝产品质量安全标准 3"
+    },
+    "久效磷": {
+      "reason": "高毒有机磷农药，国家明令禁用",
+      "alternatives": ["阿维菌素", "吡虫啉"],
+      "standard_ref": "荔枝产品质量安全标准 3"
+    },
+    "磷胺": {
+      "reason": "高毒有机磷农药，国家明令禁用",
+      "alternatives": ["阿维菌素", "吡虫啉"],
+      "standard_ref": "荔枝产品质量安全标准 3"
+    },
+    "涕灭威": {
+      "reason": "剧毒氨基甲酸酯类农药，国家明令禁用",
+      "alternatives": ["吡虫啉"],
+      "standard_ref": "荔枝产品质量安全标准 3"
+    },
+    "灭多威": {
+      "reason": "高毒氨基甲酸酯类农药，在果树上禁止使用",
+      "alternatives": ["高效氯氟氰菊酯", "氯虫苯甲酰胺"],
+      "standard_ref": "荔枝产品质量安全标准 3"
+    }
+  },
+  "pesticide_phi_days": {
+    "代森锰锌": {"phi_days": 15, "flower_safe": true, "alkaline": false, "copper_based": false, "type": "杀菌剂", "aliases": ["代森", "大生", "大生M-45"]},
+    "甲霜灵·锰锌": {"phi_days": 14, "flower_safe": true, "alkaline": false, "copper_based": false, "type": "杀菌剂", "aliases": ["甲霜灵锰锌", "雷多米尔"]},
+    "精甲霜灵·锰锌": {"phi_days": 14, "flower_safe": true, "alkaline": false, "copper_based": false, "type": "杀菌剂", "aliases": ["精甲霜灵锰锌"]},
+    "甲霜灵": {"phi_days": 14, "flower_safe": true, "alkaline": false, "copper_based": false, "type": "杀菌剂", "aliases": []},
+    "烯酰吗啉": {"phi_days": 7, "flower_safe": false, "alkaline": false, "copper_based": false, "type": "杀菌剂", "aliases": ["安克"], "flower_note": "花期慎用，避免产生药害"},
+    "咪鲜胺": {"phi_days": 7, "flower_safe": true, "alkaline": false, "copper_based": false, "type": "杀菌剂", "aliases": ["施保克"]},
+    "苯醚甲环唑": {"phi_days": 10, "flower_safe": true, "alkaline": false, "copper_based": false, "type": "杀菌剂", "aliases": ["世高"]},
+    "吡唑醚菌酯": {"phi_days": 7, "flower_safe": true, "alkaline": false, "copper_based": false, "type": "杀菌剂", "aliases": ["凯润"]},
+    "嘧菌酯": {"phi_days": 7, "flower_safe": true, "alkaline": false, "copper_based": false, "type": "杀菌剂", "aliases": ["阿米西达"]},
+    "多菌灵": {"phi_days": 10, "flower_safe": true, "alkaline": false, "copper_based": false, "type": "杀菌剂", "aliases": ["苯并咪唑44号"]},
+    "甲基托布津": {"phi_days": 14, "flower_safe": true, "alkaline": false, "copper_based": false, "type": "杀菌剂", "aliases": ["甲托", "托布津", "甲基硫菌灵"]},
+    "百菌清": {"phi_days": 21, "flower_safe": true, "alkaline": false, "copper_based": false, "type": "杀菌剂", "aliases": ["达科宁"]},
+    "波尔多液": {"phi_days": 15, "flower_safe": false, "alkaline": true, "copper_based": true, "type": "杀菌剂", "aliases": ["波尔多"]},
+    "石硫合剂": {"phi_days": 15, "flower_safe": false, "alkaline": true, "copper_based": false, "type": "杀菌杀螨剂", "aliases": []},
+    "高效氯氟氰菊酯": {"phi_days": 7, "flower_safe": false, "alkaline": false, "copper_based": false, "type": "杀虫剂", "aliases": ["功夫菊酯"]},
+    "氯氰菊酯": {"phi_days": 14, "flower_safe": false, "alkaline": false, "copper_based": false, "type": "杀虫剂", "aliases": ["氯氰", "安绿宝"]},
+    "溴氰菊酯": {"phi_days": 14, "flower_safe": false, "alkaline": false, "copper_based": false, "type": "杀虫剂", "aliases": ["敌杀死"]},
+    "阿维菌素": {"phi_days": 14, "flower_safe": false, "alkaline": false, "copper_based": false, "type": "杀虫杀螨剂", "aliases": ["阿维", "齐螨素", "爱福丁"]},
+    "氯虫苯甲酰胺": {"phi_days": 7, "flower_safe": false, "alkaline": false, "copper_based": false, "type": "杀虫剂", "aliases": ["康宽"]},
+    "敌百虫": {"phi_days": 7, "flower_safe": false, "alkaline": false, "copper_based": false, "type": "杀虫剂", "aliases": []},
+    "噻嗪酮": {"phi_days": 14, "flower_safe": false, "alkaline": false, "copper_based": false, "type": "杀虫剂", "aliases": ["扑虱灵"]},
+    "吡虫啉": {"phi_days": 14, "flower_safe": false, "alkaline": false, "copper_based": false, "type": "杀虫剂", "aliases": ["吡虫灵", "咪蚜胺"]},
+    "乙基多杀菌素": {"phi_days": 7, "flower_safe": true, "alkaline": false, "copper_based": false, "type": "生物源杀虫剂", "aliases": ["艾绿士"]}
+  },
+  "short_phi_alternatives": {
+    "杀菌剂": ["咪鲜胺（安全间隔期7天）", "吡唑醚菌酯（安全间隔期7天）", "嘧菌酯（安全间隔期7天）"],
+    "杀虫剂": ["氯虫苯甲酰胺（安全间隔期7天）", "高效氯氟氰菊酯（安全间隔期7天）", "乙基多杀菌素（安全间隔期7天）"]
+  },
+  "flower_stage_rules": {
+    "stage_name": "开花期",
+    "bee_toxic_warning": "荔枝开花期主要依靠蜜蜂等虫媒授粉，应避免在盛花期喷施对蜜蜂高毒或花期禁用/慎用农药（如菊酯类、新烟碱类吡虫啉、阿维菌素、敌百虫、石硫合剂、波尔多液等）。建议在开花前预防，或花期避开授粉时段仅在必要时选用对蜜蜂安全的药剂（如乙基多杀菌素，且需按规程控制时期）。"
+  },
+  "variety_sensitivities": [
+    {
+      "agent": "铜制剂",
+      "keywords": ["波尔多液", "铜制剂", "氢氧化铜", "硫酸铜"],
+      "sensitive_varieties": ["桂味", "糯米糍"],
+      "warning": "桂味、糯米糍等品种对铜制剂（如波尔多液）敏感，易引起叶片褐色斑点或焦枯药害，幼嫩期和敏感品种应慎用或改用代森锰锌、吡唑醚菌酯等替代。"
+    },
+    {
+      "agent": "石硫合剂",
+      "keywords": ["石硫合剂"],
+      "hot_stages": ["幼果期", "果实膨大期", "成熟期", "秋梢萌动"],
+      "warning": "石硫合剂仅推荐在休眠期/冬季清园使用，高温期或嫩梢、花果期使用极易产生叶片灼伤和落叶落果药害。"
+    }
+  ],
+  "incompatible_mixes": [
+    {
+      "group_a_name": "强碱性药剂",
+      "group_a": ["波尔多液", "石硫合剂", "碱式硫酸铜"],
+      "group_b_name": "酸性/有机磷/菊酯/代森锰锌类药剂",
+      "group_b": ["代森锰锌", "甲霜灵·锰锌", "多菌灵", "甲基托布津", "敌百虫", "氯氰菊酯", "高效氯氟氰菊酯", "溴氰菊酯", "阿维菌素", "吡虫啉", "磷酸二氢钾"],
+      "warning": "碱性药剂（波尔多液、石硫合剂等）严禁与酸性、有机磷、拟除虫菊酯、代森锰锌或叶面肥混用，否则会发生化学反应导致失效或严重药害，需间隔10-15天分别喷施。"
+    }
+  ]
+}

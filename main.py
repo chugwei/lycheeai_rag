@@ -165,9 +165,9 @@ def _build_api_analysis_prompt(api_type: str, result: dict) -> str:
 
 # ==================== 管理员认证 ====================
 
-ADMIN_USER = "admin"
-ADMIN_PASS = "admin123"
-TOKEN_SECRET = "lycheeai-secret-key-2026"
+ADMIN_USER = os.environ.get("LYCHEE_ADMIN_USER", "admin")
+ADMIN_PASS = os.environ.get("LYCHEE_ADMIN_PASS", "admin123")
+TOKEN_SECRET = os.environ.get("LYCHEE_TOKEN_SECRET", "lycheeai-secret-key-2026")
 TOKEN_EXPIRE = 86400
 
 
@@ -300,7 +300,7 @@ async def health_check():
         pipeline = get_pipeline()
         llm_available = True
         llm_backend = "external"
-        llm_model = Config.get("llm.external.model", "deepseek-v4-flash")
+        llm_model = Config.get("llm.external.model", "qwen3.8-flash")
     except Exception:
         llm_available = False
         llm_backend = "unavailable"
@@ -333,7 +333,7 @@ async def health_check():
 
 @app.post("/api/query", response_model=QueryResponse, tags=["RAG问答"])
 async def query(request: QueryRequest):
-    """纯文本 RAG 问答"""
+    """纯文本 RAG / Agent 问答"""
     try:
         from rag_chain import get_pipeline
         pipeline = get_pipeline()
@@ -344,6 +344,7 @@ async def query(request: QueryRequest):
             conversation_id=request.conversation_id,
             phenology_date=request.phenology_date,
             use_query_expansion=request.use_query_expansion,
+            mode=request.mode,
         )
 
         return QueryResponse(
@@ -356,6 +357,15 @@ async def query(request: QueryRequest):
             phenology=result.phenology,
             latency=result.latency,
             stage_timings=result.stage_timings,
+            rewritten_query=result.rewritten_query,
+            crag_action=result.crag_action,
+            verification=result.verification,
+            tool_calls=result.tool_calls,
+            cache_hit=result.cache_hit,
+            execution_mode=result.execution_mode,
+            agent_trace=result.agent_trace,
+            safety_revisions=result.safety_revisions,
+            token_usage=result.token_usage,
         )
     except Exception as e:
         logger.error(f"问答失败: {e}")
@@ -375,6 +385,7 @@ async def query_stream(request: QueryRequest):
                 conversation_id=request.conversation_id,
                 phenology_date=request.phenology_date,
                 use_query_expansion=request.use_query_expansion,
+                mode=request.mode,
             ):
                 yield f"data: {json.dumps(event, ensure_ascii=False)}\n\n"
         except Exception as e:
@@ -398,9 +409,10 @@ async def query_with_image(
     image: UploadFile = File(...),
     conversation_id: Optional[str] = Form(None),
     phenology_date: Optional[str] = Form(None),
-    image_api_type: str = Form("guoshi"),
+    image_api_type: str = Form("auto"),
+    mode: str = Form("auto"),
 ):
-    """带图片的 RAG 问答"""
+    """带图片的 RAG / Agent 问答（默认 auto 自动路由最匹配视觉接口与执行模式）"""
     try:
         from rag_chain import get_pipeline
         pipeline = get_pipeline()
@@ -413,6 +425,7 @@ async def query_with_image(
             image_api_type=image_api_type,
             conversation_id=conversation_id,
             phenology_date=phenology_date,
+            mode=mode,
         )
 
         return QueryResponse(
@@ -426,6 +439,15 @@ async def query_with_image(
             image_analysis=result.image_analysis,
             latency=result.latency,
             stage_timings=result.stage_timings,
+            rewritten_query=result.rewritten_query,
+            crag_action=result.crag_action,
+            verification=result.verification,
+            tool_calls=result.tool_calls,
+            cache_hit=result.cache_hit,
+            execution_mode=result.execution_mode,
+            agent_trace=result.agent_trace,
+            safety_revisions=result.safety_revisions,
+            token_usage=result.token_usage,
         )
     except Exception as e:
         logger.error(f"图文问答失败: {e}")
@@ -534,7 +556,7 @@ async def get_llm_config():
         backend="external",
         active_backend="external",
         base_url=Config.get("llm.external.base_url"),
-        model=Config.get("llm.external.model", "deepseek-v4-flash"),
+        model=Config.get("llm.external.model", "qwen3.8-flash"),
         api_key_configured=bool(Config.get("llm.external.api_key")),
         available_backends=["external"],
         extra_body=Config.get("llm.external.extra_body", ""),
@@ -561,7 +583,7 @@ async def set_llm_config(request: LLMConfigRequest):
         backend="external",
         active_backend="external",
         base_url=Config.get("llm.external.base_url"),
-        model=Config.get("llm.external.model", "deepseek-v4-flash"),
+        model=Config.get("llm.external.model", "qwen3.8-flash"),
         api_key_configured=bool(Config.get("llm.external.api_key")),
         available_backends=["external"],
         extra_body=Config.get("llm.external.extra_body", ""),
